@@ -47,3 +47,7 @@ body.still *{animation:none!important;transition:none!important}
 #update[hidden]{display:none}
 body.side #update{margin:96px 8px 0 210px}
 body.side #update:not([hidden])~main{margin-top:8px}
+body{background-size:cover;background-position:center}
+#home{background:#00000018;text-shadow:0 2px 12px #000a}
+#themes button{height:52px;text-shadow:0 1px 4px #000}
+header{text-shadow:0 1px 4px #000}

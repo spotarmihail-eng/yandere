@@ -40,13 +40,17 @@ function draw(){
 function apply(){
   const r=document.documentElement.style;
   r.setProperty('--c1',cfg.c1);r.setProperty('--c2',cfg.c2);r.setProperty('--r',cfg.radius+'px');
+  document.body.style.backgroundImage=cfg.bg?`linear-gradient(#0003,#0005),url(bg/${cfg.bg}.jpg)`:'';
   document.body.classList.toggle('side',cfg.side);document.body.classList.toggle('still',!cfg.anim);
   for(const k in cfg){const e=$(k);if(e)e[e.type==='checkbox'?'checked':'value']=cfg[k]}
   app.block(cfg.block);save('cfg',cfg);
 }
-for(const k in cfg)$(k)?.addEventListener('input',e=>{const el=e.target;cfg[k]=el.type==='checkbox'?el.checked:el.value;apply()});
-for(const [n,a,b] of [['Яндере','#2b0a2e','#c2185b'],['Сакура','#6d3b63','#d9668f'],['Полночь','#0b1026','#3d2c8d'],['Океан','#06283d','#0f7c8c'],['Закат','#4a1942','#d1603d'],['Лес','#0b2b20','#3f7d4e']]){
-  const btn=button(n,()=>{cfg.c1=a;cfg.c2=b;apply()});btn.style.background=`linear-gradient(135deg,${a},${b})`;$('themes').append(btn);
+for(const k in cfg)$(k)?.addEventListener('input',e=>{const el=e.target;cfg[k]=el.type==='checkbox'?el.checked:el.value;if(k==='c1'||k==='c2')cfg.bg='';apply()});
+const THEMES=[['Яндере','#2a0d02','#b84a0a','yandere'],['Сакура','#3a1040','#c2418f','sakura'],['Полночь','#0b0a35','#3d2c9d','night'],['Океан','#03263d','#0b7fa8','ocean'],['Закат','#3d0f45','#d1482d','sunset'],['Лес','#0b2410','#4f7d24','forest']];
+const look=(a,b,bg)=>`linear-gradient(135deg,${a}99,${b}66),url(bg/${bg}.jpg)`;
+if(cfg.bg===undefined)cfg.bg=THEMES.find(t=>t[0]===({'#2b0a2e':'Яндере','#6d3b63':'Сакура','#0b1026':'Полночь','#06283d':'Океан','#4a1942':'Закат','#0b2b20':'Лес'})[cfg.c1])?.[3]||'';
+for(const [n,a,b,bg] of THEMES){
+  const btn=button(n,()=>{cfg.c1=a;cfg.c2=b;cfg.bg=bg;apply()});btn.style.background=look(a,b,bg)+' center/cover';$('themes').append(btn);
 }
 const actions={
   new:()=>newTab(),close:()=>close(cur),address:()=>$('address').select(),
