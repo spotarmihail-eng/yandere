@@ -4,7 +4,8 @@ const ADS=/(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|
 const send=(a,v)=>win.webContents.send('cmd',a,v);
 app.whenReady().then(()=>{
   const s=session.fromPartition('persist:web');
-  s.webRequest.onBeforeRequest((d,cb)=>cb({cancel:block&&ADS.test(new URL(d.url).hostname)}));
+  s.webRequest.onBeforeRequest((d,cb)=>cb({cancel:block&&d.resourceType!=='mainFrame'&&ADS.test(new URL(d.url).hostname)}));
+  s.setUserAgent(`Mozilla/5.0 (${process.platform==='darwin'?'Macintosh; Intel Mac OS X 10_15_7':process.platform==='linux'?'X11; Linux x86_64':'Windows NT 10.0; Win64; x64'}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome.split('.')[0]}.0.0.0 Safari/537.36`);
   const ok=p=>['fullscreen','clipboard-sanitized-write'].includes(p);
   s.setPermissionRequestHandler((w,p,cb)=>cb(ok(p)));
   s.setPermissionCheckHandler((w,p)=>ok(p));
@@ -18,7 +19,16 @@ app.whenReady().then(()=>{
   win.loadFile('index.html');
 });
 app.on('web-contents-created',(e,c)=>{
-  if(c.getType()==='webview') c.setWindowOpenHandler(({url})=>{if(/^https?:/.test(url))send('open',url);return{action:'deny'};});
+  if(c.getType()==='webview') {
+    const APPS=/^(mailto|tel|tg):/i;
+    c.setWindowOpenHandler(({url,disposition})=>{
+      if(APPS.test(url)){shell.openExternal(url);return{action:'deny'}}
+      if(disposition==='new-window')return{action:'allow'};
+      if(/^https?:/.test(url))send('open',url);
+      return{action:'deny'};
+    });
+    c.on('will-navigate',(ev,url)=>{if(APPS.test(url)){ev.preventDefault();shell.openExternal(url)}});
+  }
 });
 ipcMain.handle('update',async()=>{
   const {repo}=require('./package.json'); if(!repo)return null;

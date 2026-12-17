@@ -20,7 +20,7 @@ function wake(t){
   v.addEventListener('media-paused',()=>t.playing=false);
   $('views').append(v);
 }
-function go(q){q=q.trim();if(!q)return;cur.url=toUrl(q);cur.title=q;if(cur.view)cur.view.loadURL(cur.url).catch(()=>{});else wake(cur);draw()}
+function go(q){q=q.trim();if(!q)return;cur.url=toUrl(q);cur.title=q;if(cur.view)cur.view.src=cur.url;else wake(cur);draw()}
 function close(t){const i=tabs.indexOf(t);t.view?.remove();tabs.splice(i,1);if(!tabs.length){cur=null;return newTab()}if(t===cur)select(tabs[Math.max(0,i-1)]);else draw()}
 
 function draw(){
