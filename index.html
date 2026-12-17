@@ -1,0 +1,32 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Яндере</title><link rel="stylesheet" href="style.css">
+<body>
+<header>
+ <div id="tabs"></div>
+ <nav>
+  <button id="back" title="Назад">‹</button><button id="forward" title="Вперёд">›</button><button id="reload" title="Обновить">↻</button>
+  <input id="address" placeholder="Поиск или адрес сайта" spellcheck="false">
+  <button id="star" title="В закладки">♡</button><button id="menu" title="Настройки">⚙</button>
+ </nav>
+</header>
+<div id="update" hidden><span></span><button>Скачать обновление</button></div>
+<main>
+ <section id="home"><h1 id="clock"></h1><input id="search" placeholder="Что найдём?"><div id="marks"></div></section>
+ <div id="views"></div>
+ <aside id="panel">
+  <h2>Тема</h2><div id="themes"></div>
+  <label>Свой цвет 1<input type="color" id="c1"></label>
+  <label>Свой цвет 2<input type="color" id="c2"></label>
+  <h2>Вид</h2>
+  <label>Вкладки сбоку<input type="checkbox" id="side"></label>
+  <label>Анимации<input type="checkbox" id="anim"></label>
+  <label>Скругление<input type="range" id="radius" min="0" max="22"></label>
+  <h2>Работа</h2>
+  <label>Поиск<select id="engine"><option value="https://www.google.com/search?q=">Google</option><option value="https://yandex.ru/search/?text=">Яндекс</option><option value="https://duckduckgo.com/?q=">DuckDuckGo</option></select></label>
+  <label>Блокировать рекламу<input type="checkbox" id="block"></label>
+  <label>Усыплять вкладки через<select id="sleep"><option value="0">никогда</option><option value="5">5 минут</option><option value="15">15 минут</option><option value="60">час</option></select></label>
+  <h2>История</h2><div id="history"></div><button id="clear">Очистить историю</button>
+ </aside>
+</main>
+<script src="app.js"></script>

@@ -1,0 +1,27 @@
+{
+ "name": "yandere",
+ "productName": "Яндере",
+ "version": "1.0.0",
+ "main": "main.js",
+ "scripts": {
+  "start": "electron ."
+ },
+ "devDependencies": {
+  "electron": "45.5.0",
+  "electron-builder": "26.18.1"
+ },
+ "description": "Yandere browser",
+ "author": "Yandere",
+ "repo": "",
+ "build": {
+  "appId": "app.yandere.browser",
+  "win": {
+   "target": "nsis",
+   "executableName": "Yandere"
+  },
+  "nsis": {
+   "artifactName": "Yandere-Setup.exe",
+   "createDesktopShortcut": "always"
+  }
+ }
+}

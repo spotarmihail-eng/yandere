@@ -1,0 +1,74 @@
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}};
+const save=(k,v)=>localStorage[k]=JSON.stringify(v);
+const cfg={c1:'#2b0a2e',c2:'#c2185b',side:false,anim:true,radius:14,engine:'https://www.google.com/search?q=',block:true,sleep:'15',...load('cfg',{})};
+let marks=load('marks',[]),hist=load('hist',[]),tabs=[],cur;
+
+const toUrl=q=>/^https?:\/\//i.test(q)?q:/^[^\s]+\.[^\s]{2,}$/.test(q)?'https://'+q:cfg.engine+encodeURIComponent(q);
+function button(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b}
+
+function newTab(url){const t={url:'',title:'Новая вкладка',used:Date.now(),fresh:true};tabs.push(t);select(t);if(url)go(url);else $('search').focus()}
+function select(t){if(cur)cur.used=Date.now();cur=t;if(t.url&&!t.view)wake(t);draw()}
+function wake(t){
+  const v=t.view=document.createElement('webview');
+  v.setAttribute('partition','persist:web');v.setAttribute('allowpopups','');v.src=t.url;
+  const nav=()=>{t.url=v.getURL();draw()};
+  v.addEventListener('did-navigate',nav);v.addEventListener('did-navigate-in-page',e=>e.isMainFrame&&nav());
+  v.addEventListener('page-title-updated',e=>{t.title=e.title;
+    hist=[{url:v.getURL(),title:e.title},...hist.filter(h=>h.url!==v.getURL())].slice(0,100);save('hist',hist);draw()});
+  v.addEventListener('media-started-playing',()=>t.playing=true);
+  v.addEventListener('media-paused',()=>t.playing=false);
+  $('views').append(v);
+}
+function go(q){q=q.trim();if(!q)return;cur.url=toUrl(q);cur.title=q;if(cur.view)cur.view.loadURL(cur.url).catch(()=>{});else wake(cur);draw()}
+function close(t){const i=tabs.indexOf(t);t.view?.remove();tabs.splice(i,1);if(!tabs.length){cur=null;return newTab()}if(t===cur)select(tabs[Math.max(0,i-1)]);else draw()}
+
+function draw(){
+  $('tabs').replaceChildren(...tabs.map(t=>{
+    const d=document.createElement('div'),s=document.createElement('span');
+    d.className='tab'+(t===cur?' on':'')+(t.url&&!t.view?' sleep':'')+(t.fresh?' new':'');t.fresh=false;
+    s.textContent=t.title;d.onclick=()=>select(t);
+    d.append(s,button('×',e=>{e.stopPropagation();close(t)}));return d;
+  }),button('+',()=>newTab()));
+  tabs.forEach(t=>t.view?.classList.toggle('on',t===cur));
+  $('home').hidden=!!cur.url;
+  if(document.activeElement!==$('address'))$('address').value=cur.url;
+  $('star').textContent=marks.some(m=>m.url===cur.url)?'♥':'♡';
+  $('marks').replaceChildren(...marks.map(m=>button(m.title.slice(0,28),()=>go(m.url))));
+  $('history').replaceChildren(...hist.slice(0,30).map(h=>button(h.title,()=>go(h.url))));
+}
+function apply(){
+  const r=document.documentElement.style;
+  r.setProperty('--c1',cfg.c1);r.setProperty('--c2',cfg.c2);r.setProperty('--r',cfg.radius+'px');
+  document.body.classList.toggle('side',cfg.side);document.body.classList.toggle('still',!cfg.anim);
+  for(const k in cfg){const e=$(k);if(e)e[e.type==='checkbox'?'checked':'value']=cfg[k]}
+  app.block(cfg.block);save('cfg',cfg);
+}
+for(const k in cfg)$(k)?.addEventListener('input',e=>{const el=e.target;cfg[k]=el.type==='checkbox'?el.checked:el.value;apply()});
+for(const [n,a,b] of [['Яндере','#2b0a2e','#c2185b'],['Сакура','#6d3b63','#d9668f'],['Полночь','#0b1026','#3d2c8d'],['Океан','#06283d','#0f7c8c'],['Закат','#4a1942','#d1603d'],['Лес','#0b2b20','#3f7d4e']]){
+  const btn=button(n,()=>{cfg.c1=a;cfg.c2=b;apply()});btn.style.background=`linear-gradient(135deg,${a},${b})`;$('themes').append(btn);
+}
+const actions={
+  new:()=>newTab(),close:()=>close(cur),address:()=>$('address').select(),
+  reload:()=>cur.view?.reload(),back:()=>cur.view?.canGoBack()&&cur.view.goBack(),forward:()=>cur.view?.canGoForward()&&cur.view.goForward(),
+  next:()=>select(tabs[(tabs.indexOf(cur)+1)%tabs.length]),
+  star:()=>{if(!cur.url)return;const had=marks.some(m=>m.url===cur.url);marks=had?marks.filter(m=>m.url!==cur.url):[...marks,{url:cur.url,title:cur.title}];save('marks',marks);draw()},
+  open:url=>newTab(url)
+};
+app.onCmd((a,v)=>actions[a](v));
+for(const id of ['back','forward','reload','star'])$(id).onclick=actions[id];
+$('menu').onclick=()=>$('panel').classList.toggle('open');
+$('clear').onclick=()=>{hist=[];save('hist',hist);draw()};
+for(const id of ['address','search'])$(id).onkeydown=e=>{if(e.key==='Enter'){e.target.blur();go(e.target.value);e.target.value=id==='search'?'':cur.url}};
+const tick=()=>$('clock').textContent=new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
+setInterval(tick,5000);tick();
+setInterval(()=>{if(!+cfg.sleep)return;for(const t of tabs)if(t!==cur&&t.view&&!t.playing&&Date.now()-t.used>cfg.sleep*60000){t.view.remove();t.view=null;draw()}},30000);
+apply();newTab();
+
+async function check(){
+  const v=await app.update();if(!v)return;
+  $('update').hidden=false;
+  $('update').querySelector('span').textContent=`Вышло обновление ${v}. Ваша версия может перестать работать.`;
+}
+$('update').querySelector('button').onclick=()=>app.download();
+check();setInterval(check,3600000);
