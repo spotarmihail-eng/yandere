@@ -1,0 +1,24 @@
+name: Сборка
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: node -e "const f=require('fs'),p=require('./package.json');p.repo=process.env.GITHUB_REPOSITORY;f.writeFileSync('package.json',JSON.stringify(p))"
+      - run: npx electron-builder --win --publish never
+      - shell: bash
+        run: |
+          V=v$(node -p "require('./package.json').version")
+          gh release view $V || gh release create $V dist/Yandere-Setup.exe --title $V --notes "Яндере $V"
