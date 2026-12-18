@@ -60,6 +60,22 @@ function setGame(v){
   else toast('Игровой режим выключен');
 }
 $('gamebtn').onclick=()=>setGame(!cfg.game);$('game').onchange=e=>setGame(e.target.checked);
+function addMarks(items){
+  const have=new Set(marks.map(m=>m.url)),add=items.filter(i=>!have.has(i.url));
+  marks=[...marks,...add];save('marks',marks);draw();toast(`Добавлено закладок: ${add.length}`);
+}
+$('scan').onclick=async()=>{
+  const r=await app.bookmarks(),box=$('imports');
+  if(!r.length){box.textContent='Закладки не найдены';return}
+  box.replaceChildren(...r.map(b=>button(`${b.name}: ${b.items.length} шт. — перенести`,()=>addMarks(b.items))));
+};
+$('file').onclick=()=>$('pick').click();
+$('pick').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const doc=new DOMParser().parseFromString(await f.text(),'text/html');
+  addMarks([...doc.querySelectorAll('a[href^="http"]')].map(a=>({url:a.href,title:a.textContent.trim()||a.href})));
+  e.target.value='';
+};
 const actions={
   new:()=>newTab(),close:()=>close(cur),address:()=>$('address').select(),
   reload:()=>cur.view?.reload(),back:()=>cur.view?.canGoBack()&&cur.view.goBack(),forward:()=>cur.view?.canGoForward()&&cur.view.goForward(),

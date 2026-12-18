@@ -1,3 +1,4 @@
+const fs=require('fs'),path=require('path'),os=require('os');
 const {app,BrowserWindow,Menu,ipcMain,session,shell,net}=require('electron');
 let win, block=true;
 const ADS=/(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.com|google-analytics\.com|an\.yandex\.ru|mc\.yandex\.ru|adfox\.ru|taboola\.com|outbrain\.com|criteo\.com|adnxs\.com)$/;
@@ -39,5 +40,27 @@ ipcMain.handle('update',async()=>{
   }catch{return null}
 });
 ipcMain.on('download',()=>shell.openExternal(`https://github.com/${require('./package.json').repo}/releases/latest/download/Yandere-Setup.exe`));
+function findBookmarks(){
+  const h=os.homedir(),w=process.platform==='win32',m=process.platform==='darwin';
+  const L=process.env.LOCALAPPDATA||'',A=process.env.APPDATA||'';
+  const B=[['Chrome',[L,'Google/Chrome/User Data'],'Google/Chrome','google-chrome'],
+   ['Edge',[L,'Microsoft/Edge/User Data'],'Microsoft Edge','microsoft-edge'],
+   ['Brave',[L,'BraveSoftware/Brave-Browser/User Data'],'BraveSoftware/Brave-Browser','BraveSoftware/Brave-Browser'],
+   ['Vivaldi',[L,'Vivaldi/User Data'],'Vivaldi','vivaldi'],
+   ['Яндекс Браузер',[L,'Yandex/YandexBrowser/User Data'],'Yandex/YandexBrowser','yandex-browser'],
+   ['Opera',[A,'Opera Software/Opera Stable'],'com.operasoftware.Opera','opera'],
+   ['Opera GX',[A,'Opera Software/Opera GX Stable'],'com.operasoftware.OperaGX','opera-gx']];
+  const out=[];
+  for(const [name,wp,mp,lp] of B){
+    const dir=w?path.join(...wp):m?path.join(h,'Library/Application Support',mp):path.join(h,'.config',lp);
+    let dirs=[dir];try{dirs.push(...fs.readdirSync(dir).filter(n=>n==='Default'||/^Profile \d+$/.test(n)).map(n=>path.join(dir,n)))}catch{continue}
+    const seen=new Map();
+    const walk=n=>{if(n.type==='url'&&/^https?:/.test(n.url))seen.set(n.url,n.name||n.url);(n.children||[]).forEach(walk)};
+    for(const d of dirs)try{Object.values(JSON.parse(fs.readFileSync(path.join(d,'Bookmarks'),'utf8')).roots).forEach(r=>r&&typeof r==='object'&&walk(r))}catch{}
+    if(seen.size)out.push({name,items:[...seen].map(([url,title])=>({url,title}))});
+  }
+  return out;
+}
+ipcMain.handle('bookmarks',findBookmarks);
 ipcMain.on('block',(e,v)=>block=v);
 app.on('window-all-closed',()=>app.quit());

@@ -28,6 +28,9 @@
   <label>Поиск<select id="engine"><option value="https://www.google.com/search?q=">Google</option><option value="https://yandex.ru/search/?text=">Яндекс</option><option value="https://duckduckgo.com/?q=">DuckDuckGo</option></select></label>
   <label>Блокировать рекламу<input type="checkbox" id="block"></label>
   <label>Усыплять вкладки через<select id="sleep"><option value="0">никогда</option><option value="5">5 минут</option><option value="15">15 минут</option><option value="60">час</option></select></label>
+  <h2>Перенос закладок</h2>
+  <button id="scan">Найти в других браузерах</button><div id="imports"></div>
+  <button id="file">Из HTML-файла (Firefox, Safari)</button><input type="file" id="pick" accept=".html,.htm" hidden>
   <h2>История</h2><div id="history"></div><button id="clear">Очистить историю</button>
  </aside>
 </main>
