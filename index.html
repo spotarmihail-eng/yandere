@@ -7,10 +7,11 @@
  <nav>
   <button id="back" title="Назад">‹</button><button id="forward" title="Вперёд">›</button><button id="reload" title="Обновить">↻</button>
   <input id="address" placeholder="Поиск или адрес сайта" spellcheck="false">
-  <button id="star" title="В закладки">♡</button><button id="menu" title="Настройки">⚙</button>
+  <button id="star" title="В закладки">♡</button><button id="gamebtn" title="Игровой режим">🎮</button><button id="menu" title="Настройки">⚙</button>
  </nav>
 </header>
 <div id="update" hidden><span></span><button>Скачать обновление</button></div>
+<div id="toast" hidden></div>
 <main>
  <section id="home"><h1 id="clock"></h1><input id="search" placeholder="Что найдём?"><div id="marks"></div></section>
  <div id="views"></div>
@@ -20,6 +21,7 @@
   <label>Свой цвет 2<input type="color" id="c2"></label>
   <h2>Вид</h2>
   <label>Вкладки сбоку<input type="checkbox" id="side"></label>
+  <label>Игровой режим<input type="checkbox" id="game"></label>
   <label>Анимации<input type="checkbox" id="anim"></label>
   <label>Скругление<input type="range" id="radius" min="0" max="22"></label>
   <h2>Работа</h2>

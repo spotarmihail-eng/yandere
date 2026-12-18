@@ -51,3 +51,7 @@ body{background-size:cover;background-position:center}
 #home{background:#00000018;text-shadow:0 2px 12px #000a}
 #themes button{height:52px;text-shadow:0 1px 4px #000}
 header{text-shadow:0 1px 4px #000}
+#gamebtn.on{background:#43d17a;color:#012}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:var(--r);background:#000c;z-index:9;animation:pop .25s}
+#toast[hidden]{display:none}
+body.game{background-image:none!important}
