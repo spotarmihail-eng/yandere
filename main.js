@@ -1,15 +1,31 @@
 const fs=require('fs'),path=require('path'),os=require('os');
 const {app,BrowserWindow,Menu,ipcMain,session,shell,net}=require('electron');
-let win, block=true;
+let win, block=true, saved={};const pend=new Map();
 const ADS=/(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.com|google-analytics\.com|an\.yandex\.ru|mc\.yandex\.ru|adfox\.ru|taboola\.com|outbrain\.com|criteo\.com|adnxs\.com)$/;
 const send=(a,v)=>win.webContents.send('cmd',a,v);
 app.whenReady().then(()=>{
   const s=session.fromPartition('persist:web');
   s.webRequest.onBeforeRequest((d,cb)=>cb({cancel:block&&d.resourceType!=='mainFrame'&&ADS.test(new URL(d.url).hostname)}));
   s.setUserAgent(`Mozilla/5.0 (${process.platform==='darwin'?'Macintosh; Intel Mac OS X 10_15_7':process.platform==='linux'?'X11; Linux x86_64':'Windows NT 10.0; Win64; x64'}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome.split('.')[0]}.0.0.0 Safari/537.36`);
-  const ok=p=>['fullscreen','clipboard-sanitized-write'].includes(p);
-  s.setPermissionRequestHandler((w,p,cb)=>cb(ok(p)));
-  s.setPermissionCheckHandler((w,p)=>ok(p));
+  const SAFE=['fullscreen','clipboard-sanitized-write'],ASK=['media','notifications','geolocation'];
+  const pf=path.join(app.getPath('userData'),'perms.json');
+  try{saved=JSON.parse(fs.readFileSync(pf,'utf8'))}catch{}
+  const keyOf=(u,p,t)=>{let o=u;try{o=new URL(u).origin}catch{}return o+'|'+p+(t?'|'+[].concat(t).sort().join(','):'')};
+  let pid=0;
+  s.setPermissionRequestHandler((w,p,cb,d)=>{
+    if(SAFE.includes(p))return cb(true);
+    if(!ASK.includes(p))return cb(false);
+    const k=keyOf(d.requestingUrl,p,d.mediaTypes);
+    if(k in saved)return cb(saved[k]);
+    const id=++pid;pend.set(id,{cb,k,pf});
+    let site=d.requestingUrl;try{site=new URL(site).hostname}catch{}
+    send('perm',{id,site,perm:p,types:d.mediaTypes||[]});
+  });
+  s.setPermissionCheckHandler((w,p,origin,d)=>{
+    if(SAFE.includes(p))return true;
+    if(p==='media'){const t=d&&d.mediaType;return Object.entries(saved).some(([k,v])=>v&&k.startsWith(origin+'|media|')&&(!t||t==='unknown'||k.includes(t)))}
+    return saved[origin+'|'+p]===true;
+  });
   win=new BrowserWindow({width:1280,height:800,minWidth:700,minHeight:450,backgroundColor:'#1a0b1e',
     titleBarStyle:'hidden',titleBarOverlay:{color:'#00000000',symbolColor:'#ffffff',height:42},
     webPreferences:{preload:__dirname+'/preload.js',webviewTag:true}});
@@ -62,5 +78,10 @@ function findBookmarks(){
   return out;
 }
 ipcMain.handle('bookmarks',findBookmarks);
+ipcMain.on('perm-reply',(e,id,allow,remember)=>{
+  const p=pend.get(id);if(!p)return;pend.delete(id);p.cb(allow);
+  if(remember){saved[p.k]=allow;try{fs.writeFileSync(p.pf,JSON.stringify(saved))}catch{}}
+});
+ipcMain.on('perm-reset',()=>{saved={};try{fs.writeFileSync(path.join(app.getPath('userData'),'perms.json'),'{}')}catch{}});
 ipcMain.on('block',(e,v)=>block=v);
 app.on('window-all-closed',()=>app.quit());

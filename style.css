@@ -57,3 +57,5 @@ header{text-shadow:0 1px 4px #000}
 body.game{background-image:none!important}
 #imports{margin:6px 0}#imports button,#panel>button{display:block;width:100%;margin:6px 0}
 #marks{max-height:34vh;overflow:auto;padding:4px}
+#perm{position:fixed;top:54px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:10px 16px;border-radius:var(--r);background:#14161fee;box-shadow:0 8px 30px #000a;z-index:9;animation:pop .25s}
+#perm[hidden]{display:none}

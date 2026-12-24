@@ -76,7 +76,17 @@ $('pick').onchange=async e=>{
   addMarks([...doc.querySelectorAll('a[href^="http"]')].map(a=>({url:a.href,title:a.textContent.trim()||a.href})));
   e.target.value='';
 };
-const actions={
+const permQ=[];
+function showPerm(){
+  const r=permQ[0],bar=$('perm');if(!r){bar.hidden=true;return}
+  const w=[r.types.includes('audio')&&'микрофон',r.types.includes('video')&&'камеру'].filter(Boolean).join(' и ')||'микрофон или камеру';
+  bar.querySelector('span').textContent=r.perm==='media'?`${r.site} хочет использовать ${w}`:r.perm==='notifications'?`${r.site} хочет показывать уведомления`:`${r.site} хочет узнать ваше местоположение`;
+  bar.hidden=false;
+}
+const answer=ok=>{const r=permQ.shift();app.permReply(r.id,ok,ok);showPerm()};
+$('pyes').onclick=()=>answer(true);$('pno').onclick=()=>answer(false);
+$('permreset').onclick=()=>{app.permReset();toast('Разрешения сайтов сброшены')};
+const actions={perm:r=>{permQ.push(r);showPerm()},
   new:()=>newTab(),close:()=>close(cur),address:()=>$('address').select(),
   reload:()=>cur.view?.reload(),back:()=>cur.view?.canGoBack()&&cur.view.goBack(),forward:()=>cur.view?.canGoForward()&&cur.view.goForward(),
   next:()=>select(tabs[(tabs.indexOf(cur)+1)%tabs.length]),

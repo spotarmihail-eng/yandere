@@ -4,5 +4,7 @@ contextBridge.exposeInMainWorld('app',{
   update:()=>ipcRenderer.invoke('update'),
   download:()=>ipcRenderer.send('download'),
   bookmarks:()=>ipcRenderer.invoke('bookmarks'),
+  permReply:(i,a,r)=>ipcRenderer.send('perm-reply',i,a,r),
+  permReset:()=>ipcRenderer.send('perm-reset'),
   block:v=>ipcRenderer.send('block',v)
 });
