@@ -2,6 +2,7 @@ const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}};
 const save=(k,v)=>localStorage[k]=JSON.stringify(v);
 const cfg={c1:'#2b0a2e',c2:'#c2185b',side:false,anim:true,radius:14,game:false,engine:'https://www.google.com/search?q=',block:true,sleep:'15',...load('cfg',{})};
+let ml=0;
 let marks=load('marks',[]),hist=load('hist',[]),tabs=[],cur;
 
 const toUrl=q=>/^https?:\/\//i.test(q)?q:/^[^\s]+\.[^\s]{2,}$/.test(q)?'https://'+q:cfg.engine+encodeURIComponent(q);
@@ -46,7 +47,7 @@ function apply(){
   const th=THEMES.find(t=>t.id===cfg.bg),bg=$('bg').style;
   bg.backgroundImage=th?`linear-gradient(rgba(0,0,0,${th.dim}),rgba(0,0,0,${th.dim+.15})),url(bg/${th.id}.jpg)`:'';bg.backgroundPosition=th?th.pos:'';
   if((th&&th.id)!==fxId){fxId=th&&th.id;setFx(th&&th.fx)}runFx();
-  document.body.classList.toggle('side',cfg.side);document.body.classList.toggle('still',!cfg.anim||cfg.game);document.body.classList.toggle('game',cfg.game);$('gamebtn').classList.toggle('on',cfg.game);
+  document.body.classList.toggle('side',cfg.side);document.body.classList.toggle('still',!cfg.anim||cfg.game||ml>=2);document.body.classList.toggle('game',cfg.game);$('gamebtn').classList.toggle('on',cfg.game);
   for(const k in cfg){const e=$(k);if(e)e[e.type==='checkbox'?'checked':'value']=cfg[k]}
   app.block(cfg.block||cfg.game);save('cfg',cfg);
 }
@@ -77,7 +78,7 @@ function loop(now){
   }
 }
 function runFx(){
-  const on=T&&cfg.anim&&!cfg.game&&!reduce&&!document.hidden&&cur&&!cur.url;
+  const on=T&&cfg.anim&&!cfg.game&&ml<2&&!reduce&&!document.hidden&&cur&&!cur.url;
   if(on&&!raf){last=performance.now();raf=requestAnimationFrame(loop)}
   else if(!on&&raf){cancelAnimationFrame(raf);raf=0;g.clearRect(0,0,W,H)}
 }
@@ -115,6 +116,14 @@ function showPerm(){
 const answer=ok=>{const r=permQ.shift();app.permReply(r.id,ok,ok);showPerm()};
 $('pyes').onclick=()=>answer(true);$('pno').onclick=()=>answer(false);
 $('permreset').onclick=()=>{app.permReset();toast('Разрешения сайтов сброшены')};
+app.memLevel().then(l=>{ml=l;$('memlevel').value=l;apply()});
+$('memlevel').onchange=e=>app.setMem(+e.target.value);
+setInterval(async()=>{
+  if(!$('panel').classList.contains('open'))return;
+  const ids={};tabs.forEach((t,i)=>{try{if(t.view)ids[i]=t.view.getWebContentsId()}catch{}});
+  const r=await app.memory(ids),row=(a,b,c)=>{const d=document.createElement('div'),x=document.createElement('span'),y=document.createElement('span');x.textContent=a;y.textContent=b;d.append(x,y);if(c)d.className=c;return d};
+  $('mem').replaceChildren(row('Всего браузер',r.total+' МБ','tot'),...tabs.map((t,i)=>row(t.title.slice(0,26),t.view?(r.tabs[i]!=null?r.tabs[i]+' МБ':'…'):'спит')));
+},3000);
 const actions={perm:r=>{permQ.push(r);showPerm()},
   new:()=>newTab(),close:()=>close(cur),address:()=>$('address').select(),
   reload:()=>cur.view?.reload(),back:()=>cur.view?.canGoBack()&&cur.view.goBack(),forward:()=>cur.view?.canGoForward()&&cur.view.goForward(),
@@ -129,7 +138,7 @@ $('clear').onclick=()=>{hist=[];save('hist',hist);draw()};
 for(const id of ['address','search'])$(id).onkeydown=e=>{if(e.key==='Enter'){e.target.blur();go(e.target.value);e.target.value=id==='search'?'':cur.url}};
 const tick=()=>$('clock').textContent=new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
 setInterval(tick,5000);tick();
-setInterval(()=>{const m=cfg.game?1:+cfg.sleep;if(!m)return;for(const t of tabs)if(Date.now()-t.used>m*60000&&sleep(t))draw()},30000);
+setInterval(()=>{const m=cfg.game?1:ml>=1?Math.min(+cfg.sleep||5,5):+cfg.sleep;if(!m)return;for(const t of tabs)if(Date.now()-t.used>m*60000&&sleep(t))draw()},30000);
 apply();newTab();
 
 async function check(){

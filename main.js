@@ -1,10 +1,20 @@
 const fs=require('fs'),path=require('path'),os=require('os');
-const {app,BrowserWindow,Menu,ipcMain,session,shell,net}=require('electron');
+const {app,BrowserWindow,Menu,ipcMain,session,shell,net,dialog,webContents}=require('electron');
+const memFile=()=>path.join(app.getPath('userData'),'mem.json');
+let level=0;try{level=JSON.parse(fs.readFileSync(memFile(),'utf8')).level|0}catch{}
+if(level>=1){
+  app.commandLine.appendSwitch('disable-features','BackForwardCache,MediaRouter,OptimizationHints');
+  app.commandLine.appendSwitch('js-flags',level>=2?'--max-old-space-size=512 --optimize-for-size':'--max-old-space-size=1024');
+  app.commandLine.appendSwitch('renderer-process-limit',level>=2?'3':'6');
+  app.commandLine.appendSwitch('disable-background-networking');
+  if(level>=2)app.commandLine.appendSwitch('process-per-site');
+}
 let win, block=true, saved={};const pend=new Map();
 const ADS=/(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.com|google-analytics\.com|an\.yandex\.ru|mc\.yandex\.ru|adfox\.ru|taboola\.com|outbrain\.com|criteo\.com|adnxs\.com)$/;
 const send=(a,v)=>win.webContents.send('cmd',a,v);
 app.whenReady().then(()=>{
   const s=session.fromPartition('persist:web');
+  if(level>=1)s.setSpellCheckerEnabled(false);
   s.webRequest.onBeforeRequest((d,cb)=>cb({cancel:block&&d.resourceType!=='mainFrame'&&ADS.test(new URL(d.url).hostname)}));
   s.setUserAgent(`Mozilla/5.0 (${process.platform==='darwin'?'Macintosh; Intel Mac OS X 10_15_7':process.platform==='linux'?'X11; Linux x86_64':'Windows NT 10.0; Win64; x64'}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome.split('.')[0]}.0.0.0 Safari/537.36`);
   const SAFE=['fullscreen','clipboard-sanitized-write'],ASK=['media','notifications','geolocation'];
@@ -83,5 +93,18 @@ ipcMain.on('perm-reply',(e,id,allow,remember)=>{
   if(remember){saved[p.k]=allow;try{fs.writeFileSync(p.pf,JSON.stringify(saved))}catch{}}
 });
 ipcMain.on('perm-reset',()=>{saved={};try{fs.writeFileSync(path.join(app.getPath('userData'),'perms.json'),'{}')}catch{}});
+ipcMain.handle('memlevel',()=>level);
+ipcMain.on('setmem',async(e,v)=>{
+  try{fs.writeFileSync(memFile(),JSON.stringify({level:v}))}catch{}
+  const r=await dialog.showMessageBox(win,{type:'question',buttons:['Перезапустить сейчас','Позже'],defaultId:0,message:'Режим памяти изменится после перезапуска браузера.'});
+  if(r.response===0){app.relaunch();app.exit(0)}
+});
+ipcMain.handle('mem',(e,ids)=>{
+  const m=app.getAppMetrics(),by=new Map(m.map(p=>[p.pid,p.memory.workingSetSize]));
+  let total=0;m.forEach(p=>total+=p.memory.workingSetSize);
+  const tabs={};
+  for(const [i,id] of Object.entries(ids)){const c=webContents.fromId(id);if(c){const pid=c.getOSProcessId();if(by.has(pid))tabs[i]=Math.round(by.get(pid)/1024)}}
+  return{total:Math.round(total/1024),tabs};
+});
 ipcMain.on('block',(e,v)=>block=v);
 app.on('window-all-closed',()=>app.quit());

@@ -65,3 +65,4 @@ header{position:relative;z-index:1}
 body.game #bg,body.game #fx{display:none}
 #themes{max-height:none}
 @keyframes drift{to{transform:scale(1.08) translate(-1%,-1%)}}
+#mem div{display:flex;justify-content:space-between;gap:8px;margin:4px 0;font-size:13px}#mem span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#mem .tot{font-weight:600}

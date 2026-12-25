@@ -6,5 +6,8 @@ contextBridge.exposeInMainWorld('app',{
   bookmarks:()=>ipcRenderer.invoke('bookmarks'),
   permReply:(i,a,r)=>ipcRenderer.send('perm-reply',i,a,r),
   permReset:()=>ipcRenderer.send('perm-reset'),
+  memLevel:()=>ipcRenderer.invoke('memlevel'),
+  setMem:v=>ipcRenderer.send('setmem',v),
+  memory:ids=>ipcRenderer.invoke('mem',ids),
   block:v=>ipcRenderer.send('block',v)
 });
