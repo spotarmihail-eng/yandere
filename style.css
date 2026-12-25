@@ -59,3 +59,9 @@ body.game{background-image:none!important}
 #marks{max-height:34vh;overflow:auto;padding:4px}
 #perm{position:fixed;top:54px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:10px 16px;border-radius:var(--r);background:#14161fee;box-shadow:0 8px 30px #000a;z-index:9;animation:pop .25s}
 #perm[hidden]{display:none}
+#bg{position:fixed;inset:0;z-index:0;background-size:cover;background-position:center;animation:drift 40s ease-in-out infinite alternate;will-change:transform}
+#fx{position:fixed;inset:0;z-index:0;pointer-events:none}
+header{position:relative;z-index:1}
+body.game #bg,body.game #fx{display:none}
+#themes{max-height:none}
+@keyframes drift{to{transform:scale(1.08) translate(-1%,-1%)}}

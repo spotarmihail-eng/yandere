@@ -34,25 +34,54 @@ function draw(){
   tabs.forEach(t=>t.view?.classList.toggle('on',t===cur));
   $('home').hidden=!!cur.url;
   if(document.activeElement!==$('address'))$('address').value=cur.url;
+  runFx();
   $('star').textContent=marks.some(m=>m.url===cur.url)?'♥':'♡';
   $('marks').replaceChildren(...marks.map(m=>button(m.title.slice(0,28),()=>go(m.url))));
   $('history').replaceChildren(...hist.slice(0,30).map(h=>button(h.title,()=>go(h.url))));
 }
+let fxId;
 function apply(){
   const r=document.documentElement.style;
   r.setProperty('--c1',cfg.c1);r.setProperty('--c2',cfg.c2);r.setProperty('--r',cfg.radius+'px');
-  document.body.style.backgroundImage=cfg.bg&&!cfg.game?`linear-gradient(#0003,#0005),url(bg/${cfg.bg}.jpg)`:'';
+  const th=THEMES.find(t=>t.id===cfg.bg),bg=$('bg').style;
+  bg.backgroundImage=th?`linear-gradient(rgba(0,0,0,${th.dim}),rgba(0,0,0,${th.dim+.15})),url(bg/${th.id}.jpg)`:'';bg.backgroundPosition=th?th.pos:'';
+  if((th&&th.id)!==fxId){fxId=th&&th.id;setFx(th&&th.fx)}runFx();
   document.body.classList.toggle('side',cfg.side);document.body.classList.toggle('still',!cfg.anim||cfg.game);document.body.classList.toggle('game',cfg.game);$('gamebtn').classList.toggle('on',cfg.game);
   for(const k in cfg){const e=$(k);if(e)e[e.type==='checkbox'?'checked':'value']=cfg[k]}
   app.block(cfg.block||cfg.game);save('cfg',cfg);
 }
 for(const k in cfg)if(k!=='game')$(k)?.addEventListener('input',e=>{const el=e.target;cfg[k]=el.type==='checkbox'?el.checked:el.value;if(k==='c1'||k==='c2')cfg.bg='';apply()});
-const THEMES=[['Яндере','#2a0d02','#b84a0a','yandere'],['Сакура','#3a1040','#c2418f','sakura'],['Полночь','#0b0a35','#3d2c9d','night'],['Океан','#03263d','#0b7fa8','ocean'],['Закат','#3d0f45','#d1482d','sunset'],['Лес','#0b2410','#4f7d24','forest']];
-const look=(a,b,bg)=>`linear-gradient(135deg,${a}99,${b}66),url(bg/${bg}.jpg)`;
-if(cfg.bg===undefined)cfg.bg=THEMES.find(t=>t[0]===({'#2b0a2e':'Яндере','#6d3b63':'Сакура','#0b1026':'Полночь','#06283d':'Океан','#4a1942':'Закат','#0b2b20':'Лес'})[cfg.c1])?.[3]||'';
-for(const [n,a,b,bg] of THEMES){
-  const btn=button(n,()=>{cfg.c1=a;cfg.c2=b;cfg.bg=bg;apply()});btn.style.background=look(a,b,bg)+' center/cover';$('themes').append(btn);
+const look=(t)=>`linear-gradient(135deg,${t.c1}99,${t.c2}55),url(bg/t/${t.id}.jpg)`;
+if(cfg.bg===undefined)cfg.bg=({'#2b0a2e':'yandere','#6d3b63':'sakura','#0b1026':'night','#06283d':'ocean','#4a1942':'sunset','#0b2b20':'forest'})[cfg.c1]||'';
+for(const t of THEMES){
+  const btn=button(t.n,()=>{cfg.c1=t.c1;cfg.c2=t.c2;cfg.bg=t.id;apply()});btn.style.background=look(t)+' center/cover';$('themes').append(btn);
 }
+const cv=$('fx'),g=cv.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let W=0,H=0,P=[],T=null,raf=0,last=0,tm=0;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function size(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+addEventListener('resize',size);size();
+function mk(init){const f=T,rise=f.m==='rise';
+  return{x:rnd(0,W),y:init||f.m==='twinkle'?rnd(0,H):rise?H+30:-30,s:rnd(...f.s),v:rnd(...f.v),ph:rnd(0,6.28),w:rnd(.4,1.4),ch:f.g[Math.floor(Math.random()*f.g.length)]}}
+function setFx(f){T=f||null;P=[];if(T)for(let i=0;i<T.n;i++)P.push(mk(true))}
+function loop(now){
+  raf=requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;tm+=dt;
+  g.clearRect(0,0,W,H);g.fillStyle=T.c;
+  for(const p of P){
+    if(T.m!=='twinkle'){
+      p.y+=(T.m==='rise'?-p.v:p.v)*dt;p.x+=Math.sin(tm*p.w+p.ph)*10*dt*(T.g[0]==='|'?0:1);
+      if(p.y<-40||p.y>H+40)Object.assign(p,mk(false));
+    }
+    g.globalAlpha=.35+.5*Math.abs(Math.sin(tm*p.w+p.ph));
+    g.font=p.s+'px serif';g.fillText(p.ch,p.x,p.y);
+  }
+}
+function runFx(){
+  const on=T&&cfg.anim&&!cfg.game&&!reduce&&!document.hidden&&cur&&!cur.url;
+  if(on&&!raf){last=performance.now();raf=requestAnimationFrame(loop)}
+  else if(!on&&raf){cancelAnimationFrame(raf);raf=0;g.clearRect(0,0,W,H)}
+}
+document.addEventListener('visibilitychange',runFx);
 let tt;function toast(m){const e=$('toast');e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,2800)}
 function setGame(v){
   cfg.game=v;apply();
