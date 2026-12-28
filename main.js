@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path'),os=require('os');
 const crypto=require('crypto');
-const {app,BrowserWindow,Menu,ipcMain,session,shell,net,dialog,webContents}=require('electron');
+const {app,BrowserWindow,Menu,ipcMain,session,shell,net,dialog,webContents,desktopCapturer,nativeImage}=require('electron');
 const memFile=()=>path.join(app.getPath('userData'),'mem.json');
 let level=0;try{level=JSON.parse(fs.readFileSync(memFile(),'utf8')).level|0}catch{}
 if(level>=1){
@@ -10,6 +10,7 @@ if(level>=1){
   app.commandLine.appendSwitch('disable-background-networking');
   if(level>=2)app.commandLine.appendSwitch('process-per-site');
 }
+const dls=new Map(),dlItems=new Map(),wdir=()=>path.join(app.getPath('userData'),'walls');
 let win, block=true, saved={};const pend=new Map();
 const ADS=/(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.com|google-analytics\.com|an\.yandex\.ru|mc\.yandex\.ru|adfox\.ru|taboola\.com|outbrain\.com|criteo\.com|adnxs\.com)$/;
 const send=(a,v)=>win.webContents.send('cmd',a,v);
@@ -39,13 +40,29 @@ function setup(part){
     if(p==='media'){const t=d&&d.mediaType;return Object.entries(saved).some(([k,v])=>v&&k.startsWith(origin+'|media|')&&(!t||t==='unknown'||k.includes(t)))}
     return saved[origin+'|'+p]===true;
   });
+  s.setDisplayMediaRequestHandler(async(req,cb)=>{
+    try{
+      const src=await desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:260,height:160}});
+      const id=++pid;pend.set(id,{pick:true,src,cb});
+      send('picker',{id,list:src.map(x=>({id:x.id,name:x.name,thumb:x.thumbnail.toDataURL()}))});
+    }catch{cb({})}
+  });
+  s.on('will-download',(e,item)=>{
+    const dir=app.getPath('downloads'),name=item.getFilename(),ext=path.extname(name),base=path.basename(name,ext);
+    let p=path.join(dir,name),n=1;while(fs.existsSync(p))p=path.join(dir,`${base} (${n++})${ext}`);
+    item.setSavePath(p);const id=++pid;dls.set(id,p);dlItems.set(id,item);
+    const info=st=>send('dl',{id,name:path.basename(p),rec:item.getReceivedBytes(),total:item.getTotalBytes(),state:st});
+    info('progress');let t=0;
+    item.on('updated',()=>{if(Date.now()-t>500){t=Date.now();info(item.isPaused()?'paused':'progress')}});
+    item.once('done',(e2,st)=>{info(st);dlItems.delete(id)});
+  });
 }
 app.whenReady().then(()=>{
   win=new BrowserWindow({width:1280,height:800,minWidth:700,minHeight:450,backgroundColor:'#1a0b1e',
     titleBarStyle:'hidden',titleBarOverlay:{color:'#00000000',symbolColor:'#ffffff',height:42},
-    webPreferences:{preload:__dirname+'/preload.js',webviewTag:true}});
+    icon:path.join(__dirname,'icon.png'),webPreferences:{preload:__dirname+'/preload.js',webviewTag:true}});
   win.webContents.on('will-attach-webview',(e,p)=>{if(!/^persist:(web|u-[0-9a-f]+)$/.test(p.partition||'')){e.preventDefault();return}delete p.preload;p.nodeIntegration=false;p.contextIsolation=true;});
-  const items=[['new','CmdOrCtrl+T'],['close','CmdOrCtrl+W'],['address','CmdOrCtrl+L'],['reload','CmdOrCtrl+R'],['reload','F5'],['star','CmdOrCtrl+D'],['next','Ctrl+Tab'],['back','Alt+Left'],['forward','Alt+Right']];
+  const items=[['new','CmdOrCtrl+T'],['close','CmdOrCtrl+W'],['address','CmdOrCtrl+L'],['reload','CmdOrCtrl+R'],['reload','F5'],['star','CmdOrCtrl+D'],['next','Ctrl+Tab'],['switch','CmdOrCtrl+K'],['back','Alt+Left'],['forward','Alt+Right']];
   Menu.setApplicationMenu(Menu.buildFromTemplate([{label:'Яндере',submenu:[...items.map(([a,k])=>({label:a,accelerator:k,click:()=>send(a)})),{role:'quit'}]},{role:'editMenu'}]));
   win.setMenuBarVisibility(false);
   win.loadFile('index.html');
@@ -134,6 +151,41 @@ ipcMain.handle('acc-login',async(e,n,p)=>{
   if(!u||!crypto.timingSafeEqual(h,Buffer.from(u.hash,'hex'))){await new Promise(r=>setTimeout(r,900));return{ok:false,error:'Неверный логин или пароль'}}
   a.last=u.name;try{fs.writeFileSync(accFile(),JSON.stringify(a))}catch{}
   setup(u.part);return{ok:true,user:String(n).trim().toLowerCase(),name:u.name,part:u.part,first:false};
+});
+ipcMain.on('pick-reply',(e,id,sid)=>{
+  const p=pend.get(id);if(!p||!p.pick)return;pend.delete(id);
+  const x=p.src.find(v=>v.id===sid);
+  p.cb(x?(process.platform==='win32'?{video:x,audio:'loopback'}:{video:x}):{});
+});
+ipcMain.on('dl-show',(e,id)=>{const p=dls.get(id);if(p)shell.showItemInFolder(p)});
+ipcMain.on('dl-cancel',(e,id)=>{const i=dlItems.get(id);if(i)i.cancel()});
+ipcMain.handle('wall-add',async()=>{
+  const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Картинки',extensions:['jpg','jpeg','png','webp','bmp']}]});
+  if(r.canceled||!r.filePaths[0])return null;
+  let img=nativeImage.createFromPath(r.filePaths[0]);if(img.isEmpty())return null;
+  const sz=img.getSize();if(sz.width>1920)img=img.resize({width:1920,quality:'good'});
+  const id='w'+Date.now().toString(36);fs.mkdirSync(wdir(),{recursive:true});
+  fs.writeFileSync(path.join(wdir(),id+'.jpg'),img.toJPEG(85));
+  const px=img.resize({width:1,height:1}).toBitmap();
+  return{id,rgb:[px[2],px[1],px[0]],port:sz.width/sz.height<1.2,name:path.basename(r.filePaths[0],path.extname(r.filePaths[0])).slice(0,14)};
+});
+ipcMain.handle('wall-get',(e,id)=>{
+  if(!/^w[a-z0-9]+$/.test(id))return null;
+  try{return 'data:image/jpeg;base64,'+fs.readFileSync(path.join(wdir(),id+'.jpg')).toString('base64')}catch{return null}
+});
+ipcMain.on('wall-del',(e,id)=>{if(/^w[a-z0-9]+$/.test(id))try{fs.unlinkSync(path.join(wdir(),id+'.jpg'))}catch{}});
+ipcMain.on('install',async()=>{
+  const {repo}=require('./package.json'),url=`https://github.com/${repo}/releases/latest/download/Yandere-Setup.exe`;
+  if(process.platform!=='win32'||!repo){shell.openExternal(url);return}
+  try{
+    const r=await net.fetch(url);if(!r.ok)throw 0;
+    const total=+r.headers.get('content-length')||0,file=path.join(os.tmpdir(),'Yandere-Setup.exe'),ws=fs.createWriteStream(file),rd=r.body.getReader();
+    let got=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;got+=value.length;ws.write(value);if(total)send('upd',Math.round(got*100/total))}
+    await new Promise(res=>ws.end(res));
+    require('child_process').spawn(file,['/S','--force-run'],{detached:true,stdio:'ignore'}).unref();
+    app.quit();
+  }catch{send('upd',-1);shell.openExternal(url)}
 });
 ipcMain.on('block',(e,v)=>block=v);
 app.on('window-all-closed',()=>app.quit());

@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:">
 <title>Яндере</title><link rel="stylesheet" href="style.css">
 <body class="locked">
 <div id="auth"><div class="drag"></div><form id="af" autocomplete="on">
@@ -24,16 +24,22 @@
 </header>
 <div id="update" hidden><span></span><button>Скачать обновление</button></div>
 <div id="perm" hidden><span></span><button id="pyes">Разрешить</button><button id="pno">Запретить</button></div>
+<div id="picker" hidden><div class="card"><h3>Что показывать?</h3><div id="plist"></div><button id="pcancel">Отмена</button></div></div>
+<div id="qs" hidden><div class="card"><input id="qin" placeholder="Поиск по вкладкам, закладкам и истории…" autocomplete="off"><div id="qlist"></div></div></div>
+<div id="ctx" hidden></div>
 <div id="toast" hidden></div>
+<div id="sidebar"></div>
 <main>
  <section id="home"><h1 id="clock"></h1><input id="search" placeholder="Что найдём?"><div id="marks"></div></section>
  <div id="views"></div>
  <aside id="panel">
   <h2>Аккаунт</h2><div id="who"></div><button id="logout">Выйти из аккаунта</button>
   <h2>Тема</h2><div id="themes"></div>
+  <label><select id="wfx"><option value="sparks">искры</option><option value="petals">лепестки</option><option value="stars">звёзды</option><option value="rain">дождь</option><option value="hearts">сердечки</option><option value="snow">снег</option><option value="bubbles">пузыри</option><option value="none">без эффекта</option></select><button id="wadd">＋ Свои обои</button></label>
   <label>Свой цвет 1<input type="color" id="c1"></label>
   <label>Свой цвет 2<input type="color" id="c2"></label>
   <h2>Вид</h2>
+  <label>Боковая панель<input type="checkbox" id="bar"></label>
   <label>Вкладки сбоку<input type="checkbox" id="side"></label>
   <label>Игровой режим<input type="checkbox" id="game"></label>
   <label>Анимации<input type="checkbox" id="anim"></label>
@@ -42,13 +48,20 @@
   <label>Поиск<select id="engine"><option value="https://www.google.com/search?q=">Google</option><option value="https://yandex.ru/search/?text=">Яндекс</option><option value="https://duckduckgo.com/?q=">DuckDuckGo</option></select></label>
   <label>Блокировать рекламу<input type="checkbox" id="block"></label>
   <label>Усыплять вкладки через<select id="sleep"><option value="0">никогда</option><option value="5">5 минут</option><option value="15">15 минут</option><option value="60">час</option></select></label>
+  <h2>Музыка и звуки</h2>
+  <label>Фон<select id="snd"><option value="">выкл</option><option value="rain">дождь</option><option value="ocean">океан</option><option value="wind">ветер</option></select></label>
+  <label>Громкость<input type="range" id="vol" min="0" max="100" value="40"></label>
+  <button id="mfile">Свои треки…</button><input type="file" id="mpick" accept="audio/*" multiple hidden>
+  <div id="np"></div><div id="mctl"><button id="mprev">⏮</button><button id="mplay">⏯</button><button id="mnext">⏭</button></div>
   <h2>Память</h2>
+  <label>Лимит памяти<select id="memcap"><option value="0">нет</option><option value="1024">1 ГБ</option><option value="2048">2 ГБ</option><option value="4096">4 ГБ</option></select></label>
   <label>Экономия памяти<select id="memlevel"><option value="0">Обычный</option><option value="1">Экономный</option><option value="2">Максимальный</option></select></label>
   <div id="mem"></div>
   <h2>Перенос закладок</h2>
   <button id="scan">Найти в других браузерах</button><div id="imports"></div>
   <button id="file">Из HTML-файла (Firefox, Safari)</button><input type="file" id="pick" accept=".html,.htm" hidden>
   <button id="permreset">Сбросить разрешения сайтов</button>
+  <h2>Загрузки</h2><div id="dls"></div>
   <h2>История</h2><div id="history"></div><button id="clear">Очистить историю</button>
  </aside>
 </main>

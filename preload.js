@@ -12,5 +12,12 @@ contextBridge.exposeInMainWorld('app',{
   accounts:()=>ipcRenderer.invoke('acc-list'),
   register:(n,p)=>ipcRenderer.invoke('acc-reg',n,p),
   login:(n,p)=>ipcRenderer.invoke('acc-login',n,p),
+  install:()=>ipcRenderer.send('install'),
+  wallAdd:()=>ipcRenderer.invoke('wall-add'),
+  wallGet:id=>ipcRenderer.invoke('wall-get',id),
+  wallDel:id=>ipcRenderer.send('wall-del',id),
+  pickReply:(i,s)=>ipcRenderer.send('pick-reply',i,s),
+  dlShow:i=>ipcRenderer.send('dl-show',i),
+  dlCancel:i=>ipcRenderer.send('dl-cancel',i),
   block:v=>ipcRenderer.send('block',v)
 });
