@@ -1,7 +1,18 @@
 <!doctype html><html lang="ru"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
 <title>Яндере</title><link rel="stylesheet" href="style.css">
-<body>
+<body class="locked">
+<div id="auth"><div class="drag"></div><form id="af" autocomplete="on">
+  <h1>Яндере</h1>
+  <div id="atabs"><button type="button" id="tl" class="on">Вход</button><button type="button" id="tr">Регистрация</button></div>
+  <input id="au" placeholder="Логин" autocomplete="username" maxlength="20">
+  <input id="ap" type="password" placeholder="Пароль" autocomplete="current-password">
+  <input id="ap2" type="password" placeholder="Повторите пароль" autocomplete="new-password" hidden>
+  <div id="aerr"></div>
+  <button id="ago">Войти</button>
+  <div id="achips"></div>
+  <small>Аккаунт хранится только на этом компьютере. Восстановить пароль нельзя.</small>
+ </form></div>
 <div id="bg"></div><canvas id="fx"></canvas>
 <header>
  <div id="tabs"></div>
@@ -18,6 +29,7 @@
  <section id="home"><h1 id="clock"></h1><input id="search" placeholder="Что найдём?"><div id="marks"></div></section>
  <div id="views"></div>
  <aside id="panel">
+  <h2>Аккаунт</h2><div id="who"></div><button id="logout">Выйти из аккаунта</button>
   <h2>Тема</h2><div id="themes"></div>
   <label>Свой цвет 1<input type="color" id="c1"></label>
   <label>Свой цвет 2<input type="color" id="c2"></label>
@@ -40,5 +52,4 @@
   <h2>История</h2><div id="history"></div><button id="clear">Очистить историю</button>
  </aside>
 </main>
-<script src="themes.js"></script>
-<script src="app.js"></script>
+<script src="auth.js"></script>

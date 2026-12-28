@@ -9,5 +9,8 @@ contextBridge.exposeInMainWorld('app',{
   memLevel:()=>ipcRenderer.invoke('memlevel'),
   setMem:v=>ipcRenderer.send('setmem',v),
   memory:ids=>ipcRenderer.invoke('mem',ids),
+  accounts:()=>ipcRenderer.invoke('acc-list'),
+  register:(n,p)=>ipcRenderer.invoke('acc-reg',n,p),
+  login:(n,p)=>ipcRenderer.invoke('acc-login',n,p),
   block:v=>ipcRenderer.send('block',v)
 });

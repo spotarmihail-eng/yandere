@@ -1,4 +1,5 @@
 const fs=require('fs'),path=require('path'),os=require('os');
+const crypto=require('crypto');
 const {app,BrowserWindow,Menu,ipcMain,session,shell,net,dialog,webContents}=require('electron');
 const memFile=()=>path.join(app.getPath('userData'),'mem.json');
 let level=0;try{level=JSON.parse(fs.readFileSync(memFile(),'utf8')).level|0}catch{}
@@ -12,8 +13,10 @@ if(level>=1){
 let win, block=true, saved={};const pend=new Map();
 const ADS=/(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.com|google-analytics\.com|an\.yandex\.ru|mc\.yandex\.ru|adfox\.ru|taboola\.com|outbrain\.com|criteo\.com|adnxs\.com)$/;
 const send=(a,v)=>win.webContents.send('cmd',a,v);
-app.whenReady().then(()=>{
-  const s=session.fromPartition('persist:web');
+const done=new Set();let pid=0;
+function setup(part){
+  if(done.has(part))return;done.add(part);
+  const s=session.fromPartition(part);
   if(level>=1)s.setSpellCheckerEnabled(false);
   s.webRequest.onBeforeRequest((d,cb)=>cb({cancel:block&&d.resourceType!=='mainFrame'&&ADS.test(new URL(d.url).hostname)}));
   s.setUserAgent(`Mozilla/5.0 (${process.platform==='darwin'?'Macintosh; Intel Mac OS X 10_15_7':process.platform==='linux'?'X11; Linux x86_64':'Windows NT 10.0; Win64; x64'}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome.split('.')[0]}.0.0.0 Safari/537.36`);
@@ -21,7 +24,7 @@ app.whenReady().then(()=>{
   const pf=path.join(app.getPath('userData'),'perms.json');
   try{saved=JSON.parse(fs.readFileSync(pf,'utf8'))}catch{}
   const keyOf=(u,p,t)=>{let o=u;try{o=new URL(u).origin}catch{}return o+'|'+p+(t?'|'+[].concat(t).sort().join(','):'')};
-  let pid=0;
+  
   s.setPermissionRequestHandler((w,p,cb,d)=>{
     if(SAFE.includes(p))return cb(true);
     if(!ASK.includes(p))return cb(false);
@@ -36,10 +39,12 @@ app.whenReady().then(()=>{
     if(p==='media'){const t=d&&d.mediaType;return Object.entries(saved).some(([k,v])=>v&&k.startsWith(origin+'|media|')&&(!t||t==='unknown'||k.includes(t)))}
     return saved[origin+'|'+p]===true;
   });
+}
+app.whenReady().then(()=>{
   win=new BrowserWindow({width:1280,height:800,minWidth:700,minHeight:450,backgroundColor:'#1a0b1e',
     titleBarStyle:'hidden',titleBarOverlay:{color:'#00000000',symbolColor:'#ffffff',height:42},
     webPreferences:{preload:__dirname+'/preload.js',webviewTag:true}});
-  win.webContents.on('will-attach-webview',(e,p)=>{delete p.preload;p.nodeIntegration=false;p.contextIsolation=true;});
+  win.webContents.on('will-attach-webview',(e,p)=>{if(!/^persist:(web|u-[0-9a-f]+)$/.test(p.partition||'')){e.preventDefault();return}delete p.preload;p.nodeIntegration=false;p.contextIsolation=true;});
   const items=[['new','CmdOrCtrl+T'],['close','CmdOrCtrl+W'],['address','CmdOrCtrl+L'],['reload','CmdOrCtrl+R'],['reload','F5'],['star','CmdOrCtrl+D'],['next','Ctrl+Tab'],['back','Alt+Left'],['forward','Alt+Right']];
   Menu.setApplicationMenu(Menu.buildFromTemplate([{label:'Яндере',submenu:[...items.map(([a,k])=>({label:a,accelerator:k,click:()=>send(a)})),{role:'quit'}]},{role:'editMenu'}]));
   win.setMenuBarVisibility(false);
@@ -105,6 +110,30 @@ ipcMain.handle('mem',(e,ids)=>{
   const tabs={};
   for(const [i,id] of Object.entries(ids)){const c=webContents.fromId(id);if(c){const pid=c.getOSProcessId();if(by.has(pid))tabs[i]=Math.round(by.get(pid)/1024)}}
   return{total:Math.round(total/1024),tabs};
+});
+const accFile=()=>path.join(app.getPath('userData'),'accounts.json');
+const readAcc=()=>{try{return JSON.parse(fs.readFileSync(accFile(),'utf8'))}catch{return{users:{}}}};
+const hashPw=(p,s)=>crypto.scryptSync(p,s,64);
+const OKNAME=/^[\w\u0400-\u04FF-]{3,20}$/;
+ipcMain.handle('acc-list',()=>{const a=readAcc();return{names:Object.values(a.users).map(u=>u.name),last:a.last||''}});
+ipcMain.handle('acc-reg',(e,n,p)=>{
+  n=String(n||'').trim();p=String(p||'');
+  if(!OKNAME.test(n))return{ok:false,error:'Логин: 3–20 символов, буквы, цифры, _ и -'};
+  if(p.length<6)return{ok:false,error:'Пароль: минимум 6 символов'};
+  const a=readAcc(),key=n.toLowerCase();
+  if(a.users[key])return{ok:false,error:'Такой логин уже занят'};
+  const first=!Object.keys(a.users).length,salt=crypto.randomBytes(16).toString('hex');
+  const part=first?'persist:web':'persist:u-'+Buffer.from(key).toString('hex');
+  a.users[key]={name:n,salt,hash:hashPw(p,salt).toString('hex'),part};a.last=n;
+  fs.writeFileSync(accFile(),JSON.stringify(a));setup(part);
+  return{ok:true,user:key,name:n,part,first};
+});
+ipcMain.handle('acc-login',async(e,n,p)=>{
+  const a=readAcc(),u=a.users[String(n||'').trim().toLowerCase()];
+  const h=hashPw(String(p||''),u?u.salt:'0'.repeat(32));
+  if(!u||!crypto.timingSafeEqual(h,Buffer.from(u.hash,'hex'))){await new Promise(r=>setTimeout(r,900));return{ok:false,error:'Неверный логин или пароль'}}
+  a.last=u.name;try{fs.writeFileSync(accFile(),JSON.stringify(a))}catch{}
+  setup(u.part);return{ok:true,user:String(n).trim().toLowerCase(),name:u.name,part:u.part,first:false};
 });
 ipcMain.on('block',(e,v)=>block=v);
 app.on('window-all-closed',()=>app.quit());

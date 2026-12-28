@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
-const load=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}};
-const save=(k,v)=>localStorage[k]=JSON.stringify(v);
+const load=(k,d)=>{try{return JSON.parse(localStorage['u:'+USER+':'+k])}catch{return d}};
+const save=(k,v)=>localStorage['u:'+USER+':'+k]=JSON.stringify(v);
 const cfg={c1:'#2b0a2e',c2:'#c2185b',side:false,anim:true,radius:14,game:false,engine:'https://www.google.com/search?q=',block:true,sleep:'15',...load('cfg',{})};
 let ml=0;
 let marks=load('marks',[]),hist=load('hist',[]),tabs=[],cur;
@@ -13,7 +13,7 @@ function sleep(t){if(t!==cur&&t.view&&!t.playing){t.view.remove();t.view=null;re
 function select(t){const old=cur;if(old)old.used=Date.now();cur=t;if(cfg.game&&old&&old!==t&&sleep(old))toast('Прошлая вкладка уснула');if(t.url&&!t.view)wake(t);draw()}
 function wake(t){
   const v=t.view=document.createElement('webview');
-  v.setAttribute('partition','persist:web');v.setAttribute('allowpopups','');v.src=t.url;
+  v.setAttribute('partition',PART);v.setAttribute('allowpopups','');v.src=t.url;
   const nav=()=>{t.url=v.getURL();draw()};
   v.addEventListener('did-navigate',nav);v.addEventListener('did-navigate-in-page',e=>e.isMainFrame&&nav());
   v.addEventListener('page-title-updated',e=>{t.title=e.title;
@@ -122,8 +122,10 @@ setInterval(async()=>{
   if(!$('panel').classList.contains('open'))return;
   const ids={};tabs.forEach((t,i)=>{try{if(t.view)ids[i]=t.view.getWebContentsId()}catch{}});
   const r=await app.memory(ids),row=(a,b,c)=>{const d=document.createElement('div'),x=document.createElement('span'),y=document.createElement('span');x.textContent=a;y.textContent=b;d.append(x,y);if(c)d.className=c;return d};
-  $('mem').replaceChildren(row('Всего браузер',r.total+' МБ','tot'),...tabs.map((t,i)=>row(t.title.slice(0,26),t.view?(r.tabs[i]!=null?r.tabs[i]+' МБ':'…'):'спит')));
+  $('mem').replaceChildren(row('Всего браузер',r.total+' МБ','tot'),...tabs.map((t,i)=>row(t.title.slice(0,26),t.view?(r.tabs[i]!=null?r.tabs[i]+' МБ':'…'):(t.url?'спит':'пусто'))));
 },3000);
+$('who').textContent='Вы вошли как '+NAME;
+$('logout').onclick=()=>location.reload();
 const actions={perm:r=>{permQ.push(r);showPerm()},
   new:()=>newTab(),close:()=>close(cur),address:()=>$('address').select(),
   reload:()=>cur.view?.reload(),back:()=>cur.view?.canGoBack()&&cur.view.goBack(),forward:()=>cur.view?.canGoForward()&&cur.view.goForward(),
