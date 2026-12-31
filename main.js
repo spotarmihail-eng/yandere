@@ -11,6 +11,14 @@ if(level>=1){
   if(level>=2)app.commandLine.appendSwitch('process-per-site');
 }
 const dls=new Map(),dlItems=new Map(),wdir=()=>path.join(app.getPath('userData'),'walls');
+const adCache=new Map();let adSet=null,httpsOnly=true;
+const isAd=h=>{
+  if(adCache.has(h))return adCache.get(h);
+  if(!adSet){adSet=new Set();try{fs.readFileSync(path.join(__dirname,'adblock.txt'),'utf8').split('\n').forEach(l=>l&&adSet.add(l))}catch{}}
+  let r=ADS.test(h),i=h;
+  while(!r){if(adSet.has(i)){r=true;break}const k=i.indexOf('.');if(k<0)break;const rest=i.slice(k+1);if(!rest.includes('.'))break;i=rest}
+  if(adCache.size>6000)adCache.clear();adCache.set(h,r);return r;
+};
 let win, block=true, saved={};const pend=new Map();
 const ADS=/(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.com|google-analytics\.com|an\.yandex\.ru|mc\.yandex\.ru|adfox\.ru|taboola\.com|outbrain\.com|criteo\.com|adnxs\.com)$/;
 const send=(a,v)=>win.webContents.send('cmd',a,v);
@@ -19,8 +27,23 @@ function setup(part){
   if(done.has(part))return;done.add(part);
   const s=session.fromPartition(part);
   if(level>=1)s.setSpellCheckerEnabled(false);
-  s.webRequest.onBeforeRequest((d,cb)=>cb({cancel:block&&d.resourceType!=='mainFrame'&&ADS.test(new URL(d.url).hostname)}));
+  s.webRequest.onBeforeRequest((d,cb)=>{
+    let u;try{u=new URL(d.url)}catch{return cb({})}
+    if(d.resourceType==='mainFrame'){
+      if(httpsOnly&&u.protocol==='http:'&&!/^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)|\.local$|\.lan$/.test(u.hostname)){u.protocol='https:';return cb({redirectURL:u.toString()})}
+      return cb({});
+    }
+    cb({cancel:block&&u.protocol.startsWith('http')&&isAd(u.hostname)});
+  });
   s.setUserAgent(`Mozilla/5.0 (${process.platform==='darwin'?'Macintosh; Intel Mac OS X 10_15_7':process.platform==='linux'?'X11; Linux x86_64':'Windows NT 10.0; Win64; x64'}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome.split('.')[0]}.0.0.0 Safari/537.36`);
+  s.webRequest.onBeforeSendHeaders((d,cb)=>{
+    const h=d.requestHeaders,M=process.versions.chrome.split('.')[0];
+    for(const k of Object.keys(h)){
+      if(/^sec-ch-ua$/i.test(k))h[k]=`"Chromium";v="${M}", "Not.A/Brand";v="24", "Yandere";v="1"`;
+      else if(/^sec-ch-ua-full-version-list$/i.test(k))h[k]=`"Chromium";v="${process.versions.chrome}", "Yandere";v="1.0"`;
+    }
+    cb({requestHeaders:h});
+  });
   const SAFE=['fullscreen','clipboard-sanitized-write'],ASK=['media','notifications','geolocation'];
   const pf=path.join(app.getPath('userData'),'perms.json');
   try{saved=JSON.parse(fs.readFileSync(pf,'utf8'))}catch{}
@@ -62,7 +85,7 @@ app.whenReady().then(()=>{
     titleBarStyle:'hidden',titleBarOverlay:{color:'#00000000',symbolColor:'#ffffff',height:42},
     icon:path.join(__dirname,'icon.png'),webPreferences:{preload:__dirname+'/preload.js',webviewTag:true}});
   win.webContents.on('will-attach-webview',(e,p)=>{if(!/^persist:(web|u-[0-9a-f]+)$/.test(p.partition||'')){e.preventDefault();return}delete p.preload;p.nodeIntegration=false;p.contextIsolation=true;});
-  const items=[['new','CmdOrCtrl+T'],['close','CmdOrCtrl+W'],['address','CmdOrCtrl+L'],['reload','CmdOrCtrl+R'],['reload','F5'],['star','CmdOrCtrl+D'],['next','Ctrl+Tab'],['switch','CmdOrCtrl+K'],['back','Alt+Left'],['forward','Alt+Right']];
+  const items=[['new','CmdOrCtrl+T'],['close','CmdOrCtrl+W'],['address','CmdOrCtrl+L'],['reload','CmdOrCtrl+R'],['reload','F5'],['star','CmdOrCtrl+D'],['next','Ctrl+Tab'],['switch','CmdOrCtrl+K'],['find','CmdOrCtrl+F'],['reopen','CmdOrCtrl+Shift+T'],['shot','CmdOrCtrl+Shift+S'],['zoomin','CmdOrCtrl+Plus'],['zoomin','CmdOrCtrl+='],['zoomout','CmdOrCtrl+-'],['zoom0','CmdOrCtrl+0'],['pip','Alt+P'],['reader','Alt+R'],['dark','Alt+D'],['back','Alt+Left'],['forward','Alt+Right']];
   Menu.setApplicationMenu(Menu.buildFromTemplate([{label:'Яндере',submenu:[...items.map(([a,k])=>({label:a,accelerator:k,click:()=>send(a)})),{role:'quit'}]},{role:'editMenu'}]));
   win.setMenuBarVisibility(false);
   win.loadFile('index.html');
@@ -169,9 +192,29 @@ ipcMain.handle('wall-add',async()=>{
   const px=img.resize({width:1,height:1}).toBitmap();
   return{id,rgb:[px[2],px[1],px[0]],port:sz.width/sz.height<1.2,name:path.basename(r.filePaths[0],path.extname(r.filePaths[0])).slice(0,14)};
 });
-ipcMain.handle('wall-get',(e,id)=>{
+ipcMain.on('httpsonly',(e,v)=>httpsOnly=!!v);
+ipcMain.handle('wall-get',(e,id,kind)=>{
   if(!/^w[a-z0-9]+$/.test(id))return null;
-  try{return 'data:image/jpeg;base64,'+fs.readFileSync(path.join(wdir(),id+'.jpg')).toString('base64')}catch{return null}
+  try{
+    const full=path.join(wdir(),id+'.jpg');
+    if(kind!=='thumb')return 'data:image/jpeg;base64,'+fs.readFileSync(full).toString('base64');
+    const tp=path.join(wdir(),id+'.t.jpg');
+    if(!fs.existsSync(tp))fs.writeFileSync(tp,nativeImage.createFromPath(full).resize({width:260}).toJPEG(75));
+    return 'data:image/jpeg;base64,'+fs.readFileSync(tp).toString('base64');
+  }catch{return null}
+});
+ipcMain.handle('shot',async(e,wcid)=>{
+  const c=(wcid&&webContents.fromId(wcid))||win.webContents,img=await c.capturePage();
+  const f=path.join(app.getPath('pictures'),'Yandere-'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19)+'.png');
+  fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,img.toPNG());return path.basename(f);
+});
+ipcMain.handle('backup-save',async(e,text)=>{
+  const r=await dialog.showSaveDialog(win,{defaultPath:'yandere-backup.json',filters:[{name:'JSON',extensions:['json']}]});
+  if(r.canceled||!r.filePath)return false;fs.writeFileSync(r.filePath,String(text));return true;
+});
+ipcMain.handle('backup-load',async()=>{
+  const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});
+  if(r.canceled||!r.filePaths[0])return null;try{return fs.readFileSync(r.filePaths[0],'utf8')}catch{return null}
 });
 ipcMain.on('wall-del',(e,id)=>{if(/^w[a-z0-9]+$/.test(id))try{fs.unlinkSync(path.join(wdir(),id+'.jpg'))}catch{}});
 ipcMain.on('install',async()=>{

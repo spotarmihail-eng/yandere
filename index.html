@@ -19,7 +19,7 @@
  <nav>
   <button id="back" title="Назад">‹</button><button id="forward" title="Вперёд">›</button><button id="reload" title="Обновить">↻</button>
   <input id="address" placeholder="Поиск или адрес сайта" spellcheck="false">
-  <button id="star" title="В закладки">♡</button><button id="gamebtn" title="Игровой режим">🎮</button><button id="menu" title="Настройки">⚙</button>
+  <button id="star" title="В закладки">♡</button><button id="reader" title="Режим чтения (Alt+R)">📖</button><button id="dark" title="Тёмный вид сайта (Alt+D)">🌙</button><button id="pip" title="Картинка в картинке (Alt+P)">⧉</button><button id="gamebtn" title="Игровой режим">🎮</button><button id="menu" title="Настройки">⚙</button>
  </nav>
 </header>
 <div id="update" hidden><span></span><button>Скачать обновление</button></div>
@@ -27,10 +27,12 @@
 <div id="picker" hidden><div class="card"><h3>Что показывать?</h3><div id="plist"></div><button id="pcancel">Отмена</button></div></div>
 <div id="qs" hidden><div class="card"><input id="qin" placeholder="Поиск по вкладкам, закладкам и истории…" autocomplete="off"><div id="qlist"></div></div></div>
 <div id="ctx" hidden></div>
+<div id="findbar" hidden><input id="fin" placeholder="Найти на странице" autocomplete="off"><span id="fcnt"></span><button id="fprev">↑</button><button id="fnext">↓</button><button id="fclose">×</button></div>
+<div id="sug" hidden></div>
 <div id="toast" hidden></div>
 <div id="sidebar"></div>
 <main>
- <section id="home"><h1 id="clock"></h1><input id="search" placeholder="Что найдём?"><div id="marks"></div></section>
+ <section id="home"><h1 id="clock"></h1><input id="search" placeholder="Что найдём?"><div id="marks"></div><textarea id="note" placeholder="Заметки (сохраняются сами)"></textarea></section>
  <div id="views"></div>
  <aside id="panel">
   <h2>Аккаунт</h2><div id="who"></div><button id="logout">Выйти из аккаунта</button>
@@ -46,6 +48,8 @@
   <label>Скругление<input type="range" id="radius" min="0" max="22"></label>
   <h2>Работа</h2>
   <label>Поиск<select id="engine"><option value="https://www.google.com/search?q=">Google</option><option value="https://yandex.ru/search/?text=">Яндекс</option><option value="https://duckduckgo.com/?q=">DuckDuckGo</option></select></label>
+  <label>Только HTTPS<input type="checkbox" id="https"></label>
+  <label>При запуске<select id="restore"><option value="new">новая вкладка</option><option value="last">прошлые вкладки</option></select></label>
   <label>Блокировать рекламу<input type="checkbox" id="block"></label>
   <label>Усыплять вкладки через<select id="sleep"><option value="0">никогда</option><option value="5">5 минут</option><option value="15">15 минут</option><option value="60">час</option></select></label>
   <h2>Музыка и звуки</h2>
@@ -61,6 +65,7 @@
   <button id="scan">Найти в других браузерах</button><div id="imports"></div>
   <button id="file">Из HTML-файла (Firefox, Safari)</button><input type="file" id="pick" accept=".html,.htm" hidden>
   <button id="permreset">Сбросить разрешения сайтов</button>
+  <button id="bsave">Сохранить резервную копию</button><button id="bload">Загрузить резервную копию</button>
   <h2>Загрузки</h2><div id="dls"></div>
   <h2>История</h2><div id="history"></div><button id="clear">Очистить историю</button>
  </aside>
