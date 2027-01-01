@@ -19,6 +19,128 @@ const isAd=h=>{
   while(!r){if(adSet.has(i)){r=true;break}const k=i.indexOf('.');if(k<0)break;const rest=i.slice(k+1);if(!rest.includes('.'))break;i=rest}
   if(adCache.size>6000)adCache.clear();adCache.set(h,r);return r;
 };
+const extRoot=()=>path.join(app.getPath('userData'),'extensions');
+const extReg=()=>path.join(extRoot(),'registry.json');
+const readExt=()=>{try{return JSON.parse(fs.readFileSync(extReg(),'utf8'))}catch{return[]}};
+const writeExt=l=>{fs.mkdirSync(extRoot(),{recursive:true});fs.writeFileSync(extReg(),JSON.stringify(l))};
+const sessions=new Map();let curPart='persist:web',lastScan=new Set();
+function msgOf(dir,man,v){
+  if(typeof v!=='string'||!v.startsWith('__MSG_'))return v;
+  try{
+    const j=JSON.parse(fs.readFileSync(path.join(dir,'_locales',man.default_locale||'en','messages.json'),'utf8')),k=v.slice(6,-2).toLowerCase();
+    for(const n of Object.keys(j))if(n.toLowerCase()===k)return j[n].message;
+  }catch{}
+  return v;
+}
+function readMan(dir){
+  const man=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
+  return{man,name:String(msgOf(dir,man,man.name)||'Расширение').slice(0,60),version:String(man.version||'')};
+}
+function iconOf(dir,man){
+  try{
+    const ic=man.icons||(man.action&&man.action.default_icon)||{},ks=Object.keys(ic).map(Number).filter(Boolean).sort((a,b)=>a-b);
+    if(!ks.length)return '';const f=ic[ks.find(k=>k>=32)||ks[ks.length-1]],ext=path.extname(f).slice(1).toLowerCase();
+    const mime={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',svg:'image/svg+xml'}[ext];
+    return mime?`data:${mime};base64,`+fs.readFileSync(path.join(dir,f)).toString('base64'):'';
+  }catch{return ''}
+}
+function findRoot(dir){
+  if(fs.existsSync(path.join(dir,'manifest.json')))return dir;
+  for(const n of fs.readdirSync(dir)){const p=path.join(dir,n);if(fs.statSync(p).isDirectory()&&fs.existsSync(path.join(p,'manifest.json')))return p}
+  throw new Error('В папке нет manifest.json');
+}
+const newDest=()=>path.join(extRoot(),'x'+Date.now().toString(36)+crypto.randomBytes(2).toString('hex'));
+function unpack(buf){
+  let AdmZip;try{AdmZip=require('adm-zip')}catch{throw new Error('Не хватает модуля adm-zip: выполните npm install')}
+  let off=0;
+  if(buf.subarray(0,4).toString()==='Cr24'){const v=buf.readUInt32LE(4);off=v===3?12+buf.readUInt32LE(8):16+buf.readUInt32LE(8)+buf.readUInt32LE(12)}
+  const zip=new AdmZip(buf.subarray(off)),dest=newDest();
+  for(const en of zip.getEntries()){const t=path.resolve(dest,en.entryName);if(t!==dest&&!t.startsWith(dest+path.sep))throw new Error('Небезопасный архив')}
+  zip.extractAllTo(dest,true);return findRoot(dest);
+}
+function copyIn(src){const dest=newDest();fs.cpSync(findRoot(src),dest,{recursive:true});return dest}
+async function fromStore(input){
+  const m=String(input).match(/[a-p]{32}/);if(!m)throw new Error('Не нашёл ID расширения (32 буквы a–p)');
+  const url=`https://clients2.google.com/service/update2/crx?response=redirect&prodversion=${process.versions.chrome}&acceptformat=crx2,crx3&x=${encodeURIComponent('id='+m[0]+'&uc')}`;
+  const r=await net.fetch(url);if(!r.ok)throw new Error('Магазин не отдал файл ('+r.status+')');
+  const buf=Buffer.from(await r.arrayBuffer());if(buf.subarray(0,4).toString()!=='Cr24')throw new Error('Магазин не отдал расширение');
+  return unpack(buf);
+}
+const loadOne=(s,e)=>s.extensions.loadExtension(e.path).then(()=>{delete e.error}).catch(err=>{e.error=String(err&&err.message||err).slice(0,140)});
+function loadAllExt(s){for(const e of readExt())if(e.enabled)loadOne(s,e)}
+async function addExt(dir){
+  const {name,version}=readMan(dir),list=readExt(),e={key:crypto.randomBytes(6).toString('hex'),name,version,path:dir,enabled:true};
+  list.push(e);writeExt(list);
+  for(const s of sessions.values())await loadOne(s,e);
+  if(e.error){const l=readExt();l.find(x=>x.key===e.key).error=e.error;writeExt(l)}
+  return e;
+}
+const idOf=(s,p)=>{const x=s.extensions.getAllExtensions().find(a=>a.path===p);return x&&x.id};
+ipcMain.handle('ext-list',()=>{
+  const s=sessions.get(curPart);
+  return readExt().map(e=>{
+    let icon='',popup=false;
+    try{const {man}=readMan(e.path);popup=!!(man.action||man.browser_action||{}).default_popup;icon=iconOf(e.path,man)}catch{}
+    return{key:e.key,name:e.name,version:e.version,enabled:e.enabled,loaded:!!(s&&idOf(s,e.path)),popup:popup&&!!(s&&idOf(s,e.path)),icon,error:e.error||''};
+  });
+});
+const BR=[['Chrome',[process.env.LOCALAPPDATA||'','Google/Chrome/User Data'],'Google/Chrome','google-chrome'],['Edge',[process.env.LOCALAPPDATA||'','Microsoft/Edge/User Data'],'Microsoft Edge','microsoft-edge'],['Brave',[process.env.LOCALAPPDATA||'','BraveSoftware/Brave-Browser/User Data'],'BraveSoftware/Brave-Browser','BraveSoftware/Brave-Browser'],['Vivaldi',[process.env.LOCALAPPDATA||'','Vivaldi/User Data'],'Vivaldi','vivaldi'],['Яндекс Браузер',[process.env.LOCALAPPDATA||'','Yandex/YandexBrowser/User Data'],'Yandex/YandexBrowser','yandex-browser'],['Opera',[process.env.APPDATA||'','Opera Software/Opera Stable'],'com.operasoftware.Opera','opera'],['Opera GX',[process.env.APPDATA||'','Opera Software/Opera GX Stable'],'com.operasoftware.OperaGX','opera-gx']];
+const SKIP=new Set(['nmmhkkegccagdldgiimedpiccmgmieda','mhjfbmdgcfjbbpaeojofohoefgiehjai','neajdppkdcdipfabeoofebfddakdcjhd','ghbmnnjooekpmoecnnnilnnbdlolhkhi','pkedcjkdefgpdelpbcmbmeomcjbeemfm']);
+ipcMain.handle('ext-scan',()=>{
+  const h=os.homedir(),w=process.platform==='win32',m=process.platform==='darwin',out=[];lastScan=new Set();
+  for(const [name,wp,mp,lp] of BR){
+    const dir=w?path.join(...wp):m?path.join(h,'Library/Application Support',mp):path.join(h,'.config',lp),seen=new Set();
+    let profs=[];try{profs=fs.readdirSync(dir).filter(n=>n==='Default'||/^Profile \d+$/.test(n))}catch{}
+    for(const pr of profs){
+      const ed=path.join(dir,pr,'Extensions');let ids=[];try{ids=fs.readdirSync(ed)}catch{continue}
+      for(const id of ids){
+        if(SKIP.has(id)||seen.has(id))continue;
+        try{
+          const vs=fs.readdirSync(path.join(ed,id)).sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
+          for(const v of vs){const d=path.join(ed,id,v);if(fs.existsSync(path.join(d,'manifest.json'))){const {name:n,version}=readMan(d);seen.add(id);lastScan.add(d);out.push({browser:name,name:n,version,dir:d});break}}
+        }catch{}
+      }
+    }
+  }
+  return out;
+});
+ipcMain.handle('ext-install',async(e,kind,value)=>{
+  try{
+    let dir;
+    if(kind==='store')dir=await fromStore(value);
+    else if(kind==='file'){
+      const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Расширения',extensions:['crx','zip','nex']}]});
+      if(r.canceled||!r.filePaths[0])return{ok:false,error:'cancel'};dir=unpack(fs.readFileSync(r.filePaths[0]));
+    }else if(kind==='dir'){
+      const r=await dialog.showOpenDialog(win,{properties:['openDirectory']});
+      if(r.canceled||!r.filePaths[0])return{ok:false,error:'cancel'};dir=copyIn(r.filePaths[0]);
+    }else if(kind==='browser'){
+      if(!lastScan.has(value))throw new Error('Неизвестная папка');dir=copyIn(value);
+    }else throw new Error('Неизвестный способ');
+    const x=await addExt(dir);
+    return x.error?{ok:false,error:'Установлено, но не запустилось: '+x.error}:{ok:true,name:x.name};
+  }catch(err){return{ok:false,error:String(err&&err.message||err).slice(0,160)}}
+});
+ipcMain.handle('ext-toggle',async(e,key,on)=>{
+  const l=readExt(),x=l.find(v=>v.key===key);if(!x)return;x.enabled=!!on;
+  for(const s of sessions.values()){if(on)await loadOne(s,x);else{const id=idOf(s,x.path);if(id)s.extensions.removeExtension(id)}}
+  writeExt(l);
+});
+ipcMain.handle('ext-remove',(e,key)=>{
+  const l=readExt(),x=l.find(v=>v.key===key);if(!x)return;
+  for(const s of sessions.values()){const id=idOf(s,x.path);if(id)s.extensions.removeExtension(id)}
+  writeExt(l.filter(v=>v.key!==key));
+  try{if(path.resolve(x.path).startsWith(extRoot()+path.sep))fs.rmSync(x.path,{recursive:true,force:true})}catch{}
+});
+ipcMain.on('ext-popup',(e,key,x,y)=>{
+  const s=sessions.get(curPart),en=readExt().find(v=>v.key===key);if(!s||!en)return;
+  const ex=s.extensions.getAllExtensions().find(a=>a.path===en.path);if(!ex)return;
+  const man=ex.manifest,p=(man.action||man.browser_action||{}).default_popup;if(!p)return;
+  const cb=win.getContentBounds();
+  const pw=new BrowserWindow({parent:win,x:Math.round(cb.x+x-190),y:Math.round(cb.y+y+6),width:380,height:520,frame:false,resizable:false,skipTaskbar:true,backgroundColor:'#ffffff',webPreferences:{session:s}});
+  pw.loadURL(new URL(p,ex.url).href);
+  pw.on('blur',()=>{if(!pw.isDestroyed())pw.close()});
+});
 let win, block=true, saved={};const pend=new Map();
 const ADS=/(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.com|google-analytics\.com|an\.yandex\.ru|mc\.yandex\.ru|adfox\.ru|taboola\.com|outbrain\.com|criteo\.com|adnxs\.com)$/;
 const send=(a,v)=>win.webContents.send('cmd',a,v);
@@ -63,6 +185,7 @@ function setup(part){
     if(p==='media'){const t=d&&d.mediaType;return Object.entries(saved).some(([k,v])=>v&&k.startsWith(origin+'|media|')&&(!t||t==='unknown'||k.includes(t)))}
     return saved[origin+'|'+p]===true;
   });
+  sessions.set(part,s);loadAllExt(s);
   s.setDisplayMediaRequestHandler(async(req,cb)=>{
     try{
       const src=await desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:260,height:160}});
@@ -165,7 +288,7 @@ ipcMain.handle('acc-reg',(e,n,p)=>{
   const first=!Object.keys(a.users).length,salt=crypto.randomBytes(16).toString('hex');
   const part=first?'persist:web':'persist:u-'+Buffer.from(key).toString('hex');
   a.users[key]={name:n,salt,hash:hashPw(p,salt).toString('hex'),part};a.last=n;
-  fs.writeFileSync(accFile(),JSON.stringify(a));setup(part);
+  fs.writeFileSync(accFile(),JSON.stringify(a));setup(part);curPart=part;
   return{ok:true,user:key,name:n,part,first};
 });
 ipcMain.handle('acc-login',async(e,n,p)=>{
@@ -173,7 +296,7 @@ ipcMain.handle('acc-login',async(e,n,p)=>{
   const h=hashPw(String(p||''),u?u.salt:'0'.repeat(32));
   if(!u||!crypto.timingSafeEqual(h,Buffer.from(u.hash,'hex'))){await new Promise(r=>setTimeout(r,900));return{ok:false,error:'Неверный логин или пароль'}}
   a.last=u.name;try{fs.writeFileSync(accFile(),JSON.stringify(a))}catch{}
-  setup(u.part);return{ok:true,user:String(n).trim().toLowerCase(),name:u.name,part:u.part,first:false};
+  setup(u.part);curPart=u.part;return{ok:true,user:String(n).trim().toLowerCase(),name:u.name,part:u.part,first:false};
 });
 ipcMain.on('pick-reply',(e,id,sid)=>{
   const p=pend.get(id);if(!p||!p.pick)return;pend.delete(id);

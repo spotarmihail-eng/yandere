@@ -23,5 +23,11 @@ contextBridge.exposeInMainWorld('app',{
   pickReply:(i,s)=>ipcRenderer.send('pick-reply',i,s),
   dlShow:i=>ipcRenderer.send('dl-show',i),
   dlCancel:i=>ipcRenderer.send('dl-cancel',i),
+  extList:()=>ipcRenderer.invoke('ext-list'),
+  extScan:()=>ipcRenderer.invoke('ext-scan'),
+  extInstall:(k,v)=>ipcRenderer.invoke('ext-install',k,v),
+  extToggle:(k,o)=>ipcRenderer.invoke('ext-toggle',k,o),
+  extRemove:k=>ipcRenderer.invoke('ext-remove',k),
+  extPopup:(k,x,y)=>ipcRenderer.send('ext-popup',k,x,y),
   block:v=>ipcRenderer.send('block',v)
 });

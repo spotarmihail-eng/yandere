@@ -355,6 +355,32 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden)hideT=setTimeout(()=>tabs.forEach(t=>{if(t.view&&!t.playing)drop(t)}),300000);
   else{clearTimeout(hideT);if(cur&&cur.url&&!cur.view){wake(cur);draw()}}
 });
+async function drawExt(){
+  const list=await app.extList();
+  $('exts').replaceChildren(...list.map(e=>{
+    const row=document.createElement('div'),n=document.createElement('span'),cb=document.createElement('input');
+    n.textContent=e.name+' '+e.version+(e.error?' ⚠':e.enabled&&!e.loaded?' …':'');n.title=e.error||e.name;
+    cb.type='checkbox';cb.checked=e.enabled;cb.onchange=async()=>{await app.extToggle(e.key,cb.checked);drawExt()};
+    row.append(n,cb,button('×',async()=>{await app.extRemove(e.key);drawExt()}));return row;
+  }));
+  $('extbar').replaceChildren(...list.filter(e=>e.popup).map(e=>{
+    const b=button(e.icon?'':(e.name[0]||'?').toUpperCase(),()=>{const r=b.getBoundingClientRect();app.extPopup(e.key,r.left+r.width/2,r.bottom)});
+    if(e.icon){const i=new Image();i.src=e.icon;i.width=i.height=18;b.append(i)}b.title=e.name;return b;
+  }));
+}
+async function extDo(kind,value){
+  toast('Устанавливаю…');const r=await app.extInstall(kind,value);
+  if(r.error==='cancel'){$('toast').hidden=true;return}
+  toast(r.ok?`✅ Установлено: ${r.name}`:'Не вышло: '+r.error,r.ok?3000:8000);drawExt();
+}
+$('extstore').onclick=()=>extDo('store',$('extid').value.trim());
+$('extfile').onclick=()=>extDo('file');$('extdir').onclick=()=>extDo('dir');
+$('extscan').onclick=async()=>{
+  const r=await app.extScan(),b=$('extfound');
+  if(!r.length){b.textContent='Ничего не найдено';return}
+  b.replaceChildren(...r.map(x=>button(`${x.browser}: ${x.name} ${x.version}`,()=>extDo('browser',x.dir))));
+};
+setTimeout(drawExt,1500);
 const actions={find:findOpen,reopen,shot,zoomin:()=>zoom(1),zoomout:()=>zoom(-1),zoom0:()=>zoom(0),pip,reader,dark:toggleDark,picker:showPicker,dl:onDl,switch:openQs,upd:v=>{$('update').hidden=false;$('update').querySelector('span').textContent=v<0?'Не удалось скачать, открываю страницу загрузки…':`Скачиваю обновление… ${v}%`},perm:r=>{permQ.push(r);showPerm()},
   new:()=>newTab(),close:()=>close(cur),address:()=>$('address').select(),
   reload:()=>cur.view?.reload(),back:()=>cur.view?.canGoBack()&&cur.view.goBack(),forward:()=>cur.view?.canGoForward()&&cur.view.goForward(),

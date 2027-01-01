@@ -19,7 +19,7 @@
  <nav>
   <button id="back" title="Назад">‹</button><button id="forward" title="Вперёд">›</button><button id="reload" title="Обновить">↻</button>
   <input id="address" placeholder="Поиск или адрес сайта" spellcheck="false">
-  <button id="star" title="В закладки">♡</button><button id="reader" title="Режим чтения (Alt+R)">📖</button><button id="dark" title="Тёмный вид сайта (Alt+D)">🌙</button><button id="pip" title="Картинка в картинке (Alt+P)">⧉</button><button id="gamebtn" title="Игровой режим">🎮</button><button id="menu" title="Настройки">⚙</button>
+  <span id="extbar"></span><button id="star" title="В закладки">♡</button><button id="reader" title="Режим чтения (Alt+R)">📖</button><button id="dark" title="Тёмный вид сайта (Alt+D)">🌙</button><button id="pip" title="Картинка в картинке (Alt+P)">⧉</button><button id="gamebtn" title="Игровой режим">🎮</button><button id="menu" title="Настройки">⚙</button>
  </nav>
 </header>
 <div id="update" hidden><span></span><button>Скачать обновление</button></div>
@@ -61,6 +61,11 @@
   <label>Лимит памяти<select id="memcap"><option value="0">нет</option><option value="1024">1 ГБ</option><option value="2048">2 ГБ</option><option value="4096">4 ГБ</option></select></label>
   <label>Экономия памяти<select id="memlevel"><option value="0">Обычный</option><option value="1">Экономный</option><option value="2">Максимальный</option></select></label>
   <div id="mem"></div>
+  <h2>Расширения</h2><div id="exts"></div>
+  <div class="row"><input id="extid" placeholder="ID или ссылка Chrome Web Store"><button id="extstore">＋</button></div>
+  <button id="extscan">Найти в Chrome, Яндексе, Edge…</button><div id="extfound"></div>
+  <button id="extfile">Из файла .crx / .zip…</button><button id="extdir">Из папки…</button>
+  <small>Работает часть возможностей Chrome. Расширения видят страницы, ставьте только проверенные.</small>
   <h2>Перенос закладок</h2>
   <button id="scan">Найти в других браузерах</button><div id="imports"></div>
   <button id="file">Из HTML-файла (Firefox, Safari)</button><input type="file" id="pick" accept=".html,.htm" hidden>
