@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path'),os=require('os');
 const crypto=require('crypto');
-const {app,BrowserWindow,Menu,ipcMain,session,shell,net,dialog,webContents,desktopCapturer,nativeImage}=require('electron');
+const {app,BrowserWindow,Menu,clipboard,ipcMain,session,shell,net,dialog,webContents,desktopCapturer,nativeImage}=require('electron');
 const memFile=()=>path.join(app.getPath('userData'),'mem.json');
 let level=0;try{level=JSON.parse(fs.readFileSync(memFile(),'utf8')).level|0}catch{}
 if(level>=1){
@@ -11,7 +11,7 @@ if(level>=1){
   if(level>=2)app.commandLine.appendSwitch('process-per-site');
 }
 const dls=new Map(),dlItems=new Map(),wdir=()=>path.join(app.getPath('userData'),'walls');
-const adCache=new Map();let adSet=null,httpsOnly=true;
+const adCache=new Map();let adSet=null,httpsOnly=true,adsN=0;
 const isAd=h=>{
   if(adCache.has(h))return adCache.get(h);
   if(!adSet){adSet=new Set();try{fs.readFileSync(path.join(__dirname,'adblock.txt'),'utf8').split('\n').forEach(l=>l&&adSet.add(l))}catch{}}
@@ -155,7 +155,7 @@ function setup(part){
       if(httpsOnly&&u.protocol==='http:'&&!/^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)|\.local$|\.lan$/.test(u.hostname)){u.protocol='https:';return cb({redirectURL:u.toString()})}
       return cb({});
     }
-    cb({cancel:block&&u.protocol.startsWith('http')&&isAd(u.hostname)});
+    const bl=block&&u.protocol.startsWith('http')&&isAd(u.hostname);if(bl)adsN++;cb({cancel:bl});
   });
   s.setUserAgent(`Mozilla/5.0 (${process.platform==='darwin'?'Macintosh; Intel Mac OS X 10_15_7':process.platform==='linux'?'X11; Linux x86_64':'Windows NT 10.0; Win64; x64'}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome.split('.')[0]}.0.0.0 Safari/537.36`);
   s.webRequest.onBeforeSendHeaders((d,cb)=>{
@@ -208,7 +208,7 @@ app.whenReady().then(()=>{
     titleBarStyle:'hidden',titleBarOverlay:{color:'#00000000',symbolColor:'#ffffff',height:42},
     icon:path.join(__dirname,'icon.png'),webPreferences:{preload:__dirname+'/preload.js',webviewTag:true}});
   win.webContents.on('will-attach-webview',(e,p)=>{if(!/^persist:(web|u-[0-9a-f]+)$/.test(p.partition||'')){e.preventDefault();return}delete p.preload;p.nodeIntegration=false;p.contextIsolation=true;});
-  const items=[['new','CmdOrCtrl+T'],['close','CmdOrCtrl+W'],['address','CmdOrCtrl+L'],['reload','CmdOrCtrl+R'],['reload','F5'],['star','CmdOrCtrl+D'],['next','Ctrl+Tab'],['switch','CmdOrCtrl+K'],['find','CmdOrCtrl+F'],['reopen','CmdOrCtrl+Shift+T'],['shot','CmdOrCtrl+Shift+S'],['zoomin','CmdOrCtrl+Plus'],['zoomin','CmdOrCtrl+='],['zoomout','CmdOrCtrl+-'],['zoom0','CmdOrCtrl+0'],['pip','Alt+P'],['reader','Alt+R'],['dark','Alt+D'],['back','Alt+Left'],['forward','Alt+Right']];
+  const items=[['new','CmdOrCtrl+T'],['close','CmdOrCtrl+W'],['address','CmdOrCtrl+L'],['reload','CmdOrCtrl+R'],['reload','F5'],['star','CmdOrCtrl+D'],['next','Ctrl+Tab'],['switch','CmdOrCtrl+K'],['find','CmdOrCtrl+F'],['reopen','CmdOrCtrl+Shift+T'],['shot','CmdOrCtrl+Shift+S'],['zoomin','CmdOrCtrl+Plus'],['zoomin','CmdOrCtrl+='],['zoomout','CmdOrCtrl+-'],['zoom0','CmdOrCtrl+0'],['pip','Alt+P'],['reader','Alt+R'],['dark','Alt+D'],['grid','CmdOrCtrl+Shift+A'],['cinema','Alt+C'],['pw','Alt+K'],['back','Alt+Left'],['forward','Alt+Right']];
   Menu.setApplicationMenu(Menu.buildFromTemplate([{label:'Яндере',submenu:[...items.map(([a,k])=>({label:a,accelerator:k,click:()=>send(a)})),{role:'quit'}]},{role:'editMenu'}]));
   win.setMenuBarVisibility(false);
   win.loadFile('index.html');
@@ -222,6 +222,7 @@ app.on('web-contents-created',(e,c)=>{
       if(/^https?:/.test(url))send('open',url);
       return{action:'deny'};
     });
+    c.on('before-input-event',(ev,i)=>{if(i.type==='keyDown'&&i.key==='Escape')send('esc')});
     c.on('will-navigate',(ev,url)=>{if(APPS.test(url)){ev.preventDefault();shell.openExternal(url)}});
   }
 });
@@ -274,30 +275,79 @@ ipcMain.handle('mem',(e,ids)=>{
   for(const [i,id] of Object.entries(ids)){const c=webContents.fromId(id);if(c){const pid=c.getOSProcessId();if(by.has(pid))tabs[i]=Math.round(by.get(pid)/1024)}}
   return{total:Math.round(total/1024),tabs};
 });
-const accFile=()=>path.join(app.getPath('userData'),'accounts.json');
-const readAcc=()=>{try{return JSON.parse(fs.readFileSync(accFile(),'utf8'))}catch{return{users:{}}}};
-const hashPw=(p,s)=>crypto.scryptSync(p,s,64);
-const OKNAME=/^[\w\u0400-\u04FF-]{3,20}$/;
-ipcMain.handle('acc-list',()=>{const a=readAcc();return{names:Object.values(a.users).map(u=>u.name),last:a.last||''}});
-ipcMain.handle('acc-reg',(e,n,p)=>{
-  n=String(n||'').trim();p=String(p||'');
-  if(!OKNAME.test(n))return{ok:false,error:'Логин: 3–20 символов, буквы, цифры, _ и -'};
-  if(p.length<6)return{ok:false,error:'Пароль: минимум 6 символов'};
-  const a=readAcc(),key=n.toLowerCase();
-  if(a.users[key])return{ok:false,error:'Такой логин уже занят'};
-  const first=!Object.keys(a.users).length,salt=crypto.randomBytes(16).toString('hex');
-  const part=first?'persist:web':'persist:u-'+Buffer.from(key).toString('hex');
-  a.users[key]={name:n,salt,hash:hashPw(p,salt).toString('hex'),part};a.last=n;
-  fs.writeFileSync(accFile(),JSON.stringify(a));setup(part);curPart=part;
-  return{ok:true,user:key,name:n,part,first};
+ipcMain.handle('acc-start',()=>{
+  let a={users:{}};try{a=JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),'accounts.json'),'utf8'))}catch{}
+  const key=(a.last&&a.users[String(a.last).toLowerCase()])?String(a.last).toLowerCase():Object.keys(a.users)[0],u=key&&a.users[key];
+  const r=u?{user:key,name:u.name,part:u.part}:{user:'default',name:'Вы',part:'persist:web'};
+  setup(r.part);curPart=r.part;return r;
 });
-ipcMain.handle('acc-login',async(e,n,p)=>{
-  const a=readAcc(),u=a.users[String(n||'').trim().toLowerCase()];
-  const h=hashPw(String(p||''),u?u.salt:'0'.repeat(32));
-  if(!u||!crypto.timingSafeEqual(h,Buffer.from(u.hash,'hex'))){await new Promise(r=>setTimeout(r,900));return{ok:false,error:'Неверный логин или пароль'}}
-  a.last=u.name;try{fs.writeFileSync(accFile(),JSON.stringify(a))}catch{}
-  setup(u.part);curPart=u.part;return{ok:true,user:String(n).trim().toLowerCase(),name:u.name,part:u.part,first:false};
+// ---- менеджер паролей: AES-256-GCM, ключ из мастер-пароля (scrypt) ----
+const vaultFile=()=>path.join(app.getPath('userData'),'vault.json');
+let vKey=null,vData=[],vTimer=0;
+const vEnc=(key,obj)=>{const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',key,iv),ct=Buffer.concat([c.update(JSON.stringify(obj),'utf8'),c.final()]);return Buffer.concat([iv,c.getAuthTag(),ct]).toString('base64')};
+const vDec=(key,b64)=>{const b=Buffer.from(b64,'base64'),d=crypto.createDecipheriv('aes-256-gcm',key,b.subarray(0,12));d.setAuthTag(b.subarray(12,28));return JSON.parse(Buffer.concat([d.update(b.subarray(28)),d.final()]).toString('utf8'))};
+const vKdf=(pw,salt)=>crypto.scryptSync(pw,salt,32,{N:32768,r:8,p:1,maxmem:128*1024*1024});
+const vRead=()=>{try{return JSON.parse(fs.readFileSync(vaultFile(),'utf8'))}catch{return null}};
+const vSave=()=>{const v=vRead();fs.writeFileSync(vaultFile(),JSON.stringify({salt:v.salt,data:vEnc(vKey,vData)}))};
+const vLock=()=>{vKey=null;vData=[];clearTimeout(vTimer)};
+const vTouch=()=>{clearTimeout(vTimer);vTimer=setTimeout(vLock,300000)};
+const hostOfUrl=u=>{try{return new URL(/^https?:/.test(u)?u:'https://'+u).hostname.replace(/^www\./,'')}catch{return String(u)}};
+const FILL=(u,p)=>`(()=>{const U=${JSON.stringify(u)},P=${JSON.stringify(p)};const vis=e=>e.offsetParent!==null;const pw=[...document.querySelectorAll('input[type=password]')].find(vis);if(!pw)return false;const set=(el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))};const all=[...document.querySelectorAll('input')].filter(vis),i=all.indexOf(pw);let us=null;for(let k=i-1;k>=0;k--){const t=(all[k].type||'text').toLowerCase();if(['text','email','tel',''].includes(t)){us=all[k];break}}if(us&&U)set(us,U);set(pw,P);return true})()`;
+ipcMain.handle('pw-state',()=>({exists:!!vRead(),unlocked:!!vKey}));
+ipcMain.handle('pw-setup',(e,pw)=>{
+  pw=String(pw||'');if(pw.length<8)return{ok:false,error:'Мастер-пароль: минимум 8 символов'};if(vRead())return{ok:false,error:'Хранилище уже создано'};
+  const salt=crypto.randomBytes(16).toString('hex');vKey=vKdf(pw,salt);vData=[];
+  fs.writeFileSync(vaultFile(),JSON.stringify({salt,data:vEnc(vKey,[])}));vTouch();return{ok:true};
 });
+ipcMain.handle('pw-unlock',async(e,pw)=>{
+  const v=vRead();if(!v)return{ok:false,error:'Нет хранилища'};
+  try{const k=vKdf(String(pw||''),v.salt);vData=vDec(k,v.data);vKey=k;vTouch();return{ok:true}}
+  catch{await new Promise(r=>setTimeout(r,900));return{ok:false,error:'Неверный мастер-пароль'}}
+});
+ipcMain.on('pw-lock',vLock);
+ipcMain.handle('pw-list',()=>{if(!vKey)return null;vTouch();return vData.map(({id,site,login})=>({id,site,login}))});
+ipcMain.handle('pw-get',(e,id)=>{if(!vKey)return null;vTouch();const x=vData.find(v=>v.id===id);return x?{id:x.id,site:x.site,login:x.login,password:x.password}:null});
+ipcMain.handle('pw-save',(e,r)=>{
+  if(!vKey)return false;vTouch();
+  const site=String(r.site||'').trim().slice(0,100),login=String(r.login||'').slice(0,100),password=String(r.password||'').slice(0,200);
+  if(!site||!password)return false;
+  const x=r.id&&vData.find(v=>v.id===r.id);
+  if(x){x.site=site;x.login=login;x.password=password}else vData.push({id:crypto.randomBytes(6).toString('hex'),site,login,password});
+  vSave();return true;
+});
+ipcMain.handle('pw-del',(e,id)=>{if(!vKey)return false;vData=vData.filter(v=>v.id!==id);vSave();return true});
+ipcMain.handle('pw-copy',(e,id)=>{
+  if(!vKey)return false;const x=vData.find(v=>v.id===id);if(!x)return false;
+  const t=x.password;clipboard.writeText(t);setTimeout(()=>{try{if(clipboard.readText()===t)clipboard.clear()}catch{}},20000);return true;
+});
+ipcMain.handle('pw-gen',(e,n)=>{
+  n=Math.min(64,Math.max(8,+n||16));const A='abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!#$%&*+-=?';
+  let s='';for(let i=0;i<n;i++)s+=A[crypto.randomInt(A.length)];return s;
+});
+ipcMain.handle('pw-fill',async(e,id,wcid)=>{
+  if(!vKey)return false;const x=vData.find(v=>v.id===id),c=wcid&&webContents.fromId(wcid);if(!x||!c)return false;
+  const h=hostOfUrl(c.getURL()),s=hostOfUrl(x.site);
+  if(h!==s&&!h.endsWith('.'+s))return 'mismatch';
+  vTouch();return c.executeJavaScript(FILL(x.login,x.password));
+});
+// ---- виджеты стартовой ----
+const WX=process.env.YW_WX||'https://api.open-meteo.com',GEO=process.env.YW_GEO||'https://geocoding-api.open-meteo.com',CBR=process.env.YW_CBR||'https://www.cbr-xml-daily.ru';
+let wCache={t:0,city:'',data:null};
+ipcMain.handle('widgets',async(e,city)=>{
+  city=String(city||'').slice(0,60);
+  if(wCache.data&&wCache.city===city&&Date.now()-wCache.t<3600000)return wCache.data;
+  const out={weather:null,rates:null},j=async u=>{const r=await net.fetch(u,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw 0;return r.json()};
+  try{if(city){const g=await j(`${GEO}/v1/search?name=${encodeURIComponent(city)}&count=1&language=ru`),p=g.results&&g.results[0];
+    if(p){const w=await j(`${WX}/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,weather_code,wind_speed_10m&wind_speed_unit=ms`);
+      out.weather={city:p.name,temp:Math.round(w.current.temperature_2m),code:w.current.weather_code,wind:Math.round(w.current.wind_speed_10m)}}}}catch{}
+  try{const c=await j(`${CBR}/daily_json.js`);out.rates=['USD','EUR','CNY'].map(k=>{const v=c.Valute[k];return{k,v:v.Value/v.Nominal,d:(v.Value-v.Previous)/v.Nominal}})}catch{}
+  wCache={t:Date.now()-((out.weather||out.rates)?0:3300000),city,data:out};return out;
+});
+ipcMain.handle('thumb',async(e,wcid)=>{
+  try{const img=await webContents.fromId(wcid).capturePage();return 'data:image/jpeg;base64,'+img.resize({width:360}).toJPEG(60).toString('base64')}catch{return null}
+});
+ipcMain.handle('ads',()=>{const n=adsN;adsN=0;return n});
+ipcMain.on('fs',(e,v)=>{if(win)win.setFullScreen(!!v)});
 ipcMain.on('pick-reply',(e,id,sid)=>{
   const p=pend.get(id);if(!p||!p.pick)return;pend.delete(id);
   const x=p.src.find(v=>v.id===sid);

@@ -1,18 +1,8 @@
 <!doctype html><html lang="ru"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:">
 <title>Яндере</title><link rel="stylesheet" href="style.css">
-<body class="locked">
-<div id="auth"><div class="drag"></div><form id="af" autocomplete="on">
-  <h1>Яндере</h1>
-  <div id="atabs"><button type="button" id="tl" class="on">Вход</button><button type="button" id="tr">Регистрация</button></div>
-  <input id="au" placeholder="Логин" autocomplete="username" maxlength="20">
-  <input id="ap" type="password" placeholder="Пароль" autocomplete="current-password">
-  <input id="ap2" type="password" placeholder="Повторите пароль" autocomplete="new-password" hidden>
-  <div id="aerr"></div>
-  <button id="ago">Войти</button>
-  <div id="achips"></div>
-  <small>Аккаунт хранится только на этом компьютере. Восстановить пароль нельзя.</small>
- </form></div>
+<body>
+
 <div id="bg"></div><canvas id="fx"></canvas>
 <header>
  <div id="tabs"></div>
@@ -29,18 +19,30 @@
 <div id="ctx" hidden></div>
 <div id="findbar" hidden><input id="fin" placeholder="Найти на странице" autocomplete="off"><span id="fcnt"></span><button id="fprev">↑</button><button id="fnext">↓</button><button id="fclose">×</button></div>
 <div id="sug" hidden></div>
+<div id="tg" class="ov" hidden><div class="mkc wide"><h2>Все вкладки<small>Ctrl+Shift+A</small></h2><div id="tgbody"></div></div></div>
+<div id="pwm" class="ov" hidden><div class="mkc"><h2>🔐 Пароли</h2><div id="pwbody"></div></div></div>
+<div id="rep" class="ov" hidden><div class="mkc wide"><h2>📊 Ваш Яндере за неделю<small>всё считается только на этом компьютере</small></h2><div id="repbody"></div></div></div>
+<div id="pomo" hidden><span id="pomot"></span><button id="pomox">×</button></div>
 <div id="toast" hidden></div>
 <div id="sidebar"></div>
 <main>
- <section id="home"><h1 id="clock"></h1><input id="search" placeholder="Что найдём?"><div id="marks"></div><textarea id="note" placeholder="Заметки (сохраняются сами)"></textarea></section>
+ <section id="home"><div id="homein"><h1 id="clock"></h1><div id="dateln"></div><input id="search" placeholder="Что найдём?">
+ <div id="wg"><div class="wc" id="wxw"></div><div class="wc" id="wrt"></div><div class="wc" id="wtd"></div></div>
+ <div id="tiles"></div><div id="marks"></div><textarea id="note" placeholder="Заметки (сохраняются сами)"></textarea></div></section>
  <div id="views"></div>
  <aside id="panel">
-  <h2>Аккаунт</h2><div id="who"></div><button id="logout">Выйти из аккаунта</button>
+  <h2>Инструменты</h2>
+  <button id="pwbtn">🔐 Менеджер паролей</button><button id="gridbtn">🗂 Сетка вкладок</button><button id="cinbtn">🎬 Режим кино</button><button id="pomobtn">🍅 Помодоро</button><button id="repbtn">📊 Отчёт за неделю</button>
   <h2>Тема</h2><div id="themes"></div>
   <label><select id="wfx"><option value="sparks">искры</option><option value="petals">лепестки</option><option value="stars">звёзды</option><option value="rain">дождь</option><option value="hearts">сердечки</option><option value="snow">снег</option><option value="bubbles">пузыри</option><option value="none">без эффекта</option></select><button id="wadd">＋ Свои обои</button></label>
   <label>Свой цвет 1<input type="color" id="c1"></label>
   <label>Свой цвет 2<input type="color" id="c2"></label>
   <h2>Вид</h2>
+  <label>Виджеты на стартовой<input type="checkbox" id="widgets"></label>
+  <label>Город для погоды<input id="city" placeholder="Москва" style="width:140px"></label>
+  <label>Жесты мышью (ПКМ + движение)<input type="checkbox" id="gest"></label>
+  <label>Тема по времени суток<input type="checkbox" id="autoTheme"></label>
+  <label>День (7–19 ч)<select id="dayT"></select></label><label>Ночь<select id="nightT"></select></label>
   <label>Боковая панель<input type="checkbox" id="bar"></label>
   <label>Вкладки сбоку<input type="checkbox" id="side"></label>
   <label>Игровой режим<input type="checkbox" id="game"></label>
